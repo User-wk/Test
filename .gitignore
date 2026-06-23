@@ -39,6 +39,10 @@ xcuserdata/
 build/
 DerivedData/
 
+# CocoaPods
+Pods/
+**/Pods/
+
 # Obj-C/Swift specific
 *.hmap
 *.ipa
@@ -96,3 +100,9 @@ playground.xcworkspace
 
 # Swift Package Manager
 # Package.resolved
+
+# Keep shared workspace metadata even if global Git ignore hides it
+!OtherTest/OtherTest.xcworkspace/
+!OtherTest/OtherTest.xcodeproj/project.xcworkspace/
+!*.xcworkspace/contents.xcworkspacedata
+!*.xcodeproj/project.xcworkspace/contents.xcworkspacedata
