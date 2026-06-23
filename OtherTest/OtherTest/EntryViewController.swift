@@ -77,6 +77,7 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
         [titleLabel, subtitleLabel, collectionView].forEach(view.addSubview)
         makeConstraints()
         // 新分支
+        // 准备提交
     }
 
     private func makeConstraints() {
