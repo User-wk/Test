@@ -73,6 +73,8 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
         title = "入口"
         view.backgroundColor = .systemBackground
         navigationItem.largeTitleDisplayMode = .inline
+        
+        // 测试
 
         [titleLabel, subtitleLabel, collectionView].forEach(view.addSubview)
         makeConstraints()
