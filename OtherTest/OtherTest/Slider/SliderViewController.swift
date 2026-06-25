@@ -8,7 +8,8 @@
 import UIKit
 import SnapKit
 
-final class SliderViewController: UIViewController {
+final class SliderViewController: UIViewController, GearRingViewDelegate {
+    private let topSliderTickCount = 5
 
     private let titleLabel: UILabel = {
         let label = UILabel()
@@ -35,8 +36,54 @@ final class SliderViewController: UIViewController {
     }()
 
     @available(iOS 26.0, *)
-    private lazy var topSlider: CenteredNeutralSlider = {
-        let slider = CenteredNeutralSlider()
+    private lazy var topLevelIconView: GearRingView = {
+       let topLevelIconView = GearRingView()
+        topLevelIconView.segmentCount = 4
+        topLevelIconView.delegate = self
+        return topLevelIconView
+    }()
+    
+    private lazy var leftLabel: UILabel = {
+        let leftLabel = UILabel()
+        leftLabel.text = "左边内容"
+        leftLabel.textAlignment = .left
+        return leftLabel
+    }()
+    
+    private lazy var centerLabel: UILabel = {
+        let centerLabel = UILabel()
+        centerLabel.text = "中间内容"
+        centerLabel.textAlignment = .center
+        return centerLabel
+    }()
+    
+    private lazy var rightLabel: UILabel = {
+        let rightLabel = UILabel()
+        rightLabel.text = "右边内容"
+        rightLabel.textAlignment = .right
+        return rightLabel
+    }()
+    
+    
+    private lazy var stackView: UIStackView = {
+        let stackView = UIStackView()
+        stackView.axis = .horizontal
+        stackView.distribution = .fillEqually // 平分容器宽度
+        stackView.alignment = .center        // 垂直居中
+        return stackView
+    }()
+
+    @available(iOS 26.0, *)
+    private lazy var interactionModeControl: UISegmentedControl = {
+        let control = UISegmentedControl(items: ["按段点击", "按次循环"])
+        control.selectedSegmentIndex = 0
+        control.addTarget(self, action: #selector(handleInteractionModeChanged(_:)), for: .valueChanged)
+        return control
+    }()
+
+    @available(iOS 26.0, *)
+    private lazy var topSlider: MySlider = {
+        let slider = MySlider()
         slider.minimumValue = 0
         slider.maximumValue = 1.0
         slider.startValue = 0
@@ -44,13 +91,14 @@ final class SliderViewController: UIViewController {
         return slider
     }()
 
+    private let topSliderTickLabelsContainer = UIView()
+
     @available(iOS 26.0, *)
-    private lazy var bottomSlider: CenteredNeutralSlider = {
-        let slider = CenteredNeutralSlider()
-        slider.minimumValue = 0
+    private lazy var bottomSlider: MySlider = {
+        let slider = MySlider()
+        slider.minimumValue = -1
         slider.maximumValue = 1.0
         slider.startValue = 0
-        slider.value = 0.72
         return slider
     }()
 
@@ -60,18 +108,19 @@ final class SliderViewController: UIViewController {
         makeConstraints()
     }
 
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+    }
+
     private func InstallUI() {
         title = "Slider"
         view.backgroundColor = .systemBackground
         navigationItem.largeTitleDisplayMode = .never
 
         [titleLabel, subtitleLabel, cardView].forEach(view.addSubview)
+        topSliderTickLabelsContainer.addSubview(stackView)
 
-        if #available(iOS 26.0, *) {
-            installSliderViews()
-        } else {
-            installFallbackView()
-        }
+        installSliderViews()
     }
 
     private func makeConstraints() {
@@ -91,33 +140,57 @@ final class SliderViewController: UIViewController {
         }
     }
 
-    @available(iOS 26.0, *)
     private func installSliderViews() {
-        [topSlider, bottomSlider].forEach(cardView.addSubview)
+        [topLevelIconView, interactionModeControl, topSlider, topSliderTickLabelsContainer, bottomSlider].forEach(cardView.addSubview)
+        [leftLabel, centerLabel, rightLabel].forEach(stackView.addArrangedSubview)
+        
+
+        topLevelIconView.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(28)
+            make.centerX.equalToSuperview()
+            make.size.equalTo(CGSize(width: 68, height: 68))
+        }
+
+        interactionModeControl.snp.makeConstraints { make in
+            make.top.equalTo(topLevelIconView.snp.bottom).offset(24)
+            make.left.right.equalToSuperview().inset(20)
+        }
 
         topSlider.snp.makeConstraints { make in
-            make.top.equalToSuperview().offset(36)
+            make.top.equalTo(interactionModeControl.snp.bottom).offset(32)
             make.left.right.equalToSuperview().inset(20)
+        }
+
+        topSliderTickLabelsContainer.snp.makeConstraints { make in
+            make.top.equalTo(topSlider.snp.bottom).offset(8)
+            make.left.right.equalTo(topSlider)
+            make.height.equalTo(18)
+        }
+        
+        stackView.snp.makeConstraints { make in
+            make.edges.equalToSuperview().inset(UIEdgeInsets(top: -10, left: 0, bottom: -10, right: 0))
         }
 
         bottomSlider.snp.makeConstraints { make in
-            make.top.equalTo(topSlider.snp.bottom).offset(56)
+            make.top.equalTo(topSliderTickLabelsContainer.snp.bottom).offset(32)
             make.left.right.equalToSuperview().inset(20)
             make.bottom.equalToSuperview().offset(-36)
         }
+        topLevelIconView.level = 0
     }
 
-    private func installFallbackView() {
-        let fallbackLabel = UILabel()
-        fallbackLabel.font = .systemFont(ofSize: 15, weight: .medium)
-        fallbackLabel.textColor = .secondaryLabel
-        fallbackLabel.numberOfLines = 0
-        fallbackLabel.textAlignment = .center
-        fallbackLabel.text = "当前系统版本不支持 CenteredNeutralSlider。"
-        cardView.addSubview(fallbackLabel)
-
-        fallbackLabel.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(24)
+    @objc private func handleInteractionModeChanged(_ sender: UISegmentedControl) {
+        topLevelIconView.interactionMode = sender.selectedSegmentIndex == 0 ? .tapSegment : .tapCountCycle
+    }
+    
+    func gearRingView(_ view: GearRingView, didChange outputValue: GearRingView.OutputValue) {
+        switch outputValue {
+        case let .toggle(isOn):
+            print("\(isOn)")
+        case let .percentage(strength):
+            print("\(strength)")
         }
     }
+
+    
 }

@@ -8,7 +8,7 @@
 import SnapKit
 
 @available(iOS 26.0, *)
-final class CenteredNeutralSlider: UISlider {
+final class MySlider: UISlider {
 
     // MARK: - Properties
 
@@ -111,17 +111,9 @@ final class CenteredNeutralSlider: UISlider {
     // MARK: - Private Helpers
 
     private func updateTrackConfiguration() {
-        guard maximumValue != minimumValue else {
-            var config = UISlider.TrackConfiguration(numberOfTicks: 0)
-            config.allowsTickValuesOnly = false
-            config.neutralValue = 0
-            trackConfiguration = config
-            return
-        }
-
         let clampedStartValue = min(max(startValue, minimumValue), maximumValue)
-        var config = UISlider.TrackConfiguration(numberOfTicks: 0)
-        config.allowsTickValuesOnly = false
+        var config = UISlider.TrackConfiguration(numberOfTicks: 5)
+        config.allowsTickValuesOnly = true
         config.neutralValue = (clampedStartValue - minimumValue) / (maximumValue - minimumValue)
         trackConfiguration = config
     }
