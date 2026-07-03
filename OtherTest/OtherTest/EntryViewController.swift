@@ -61,6 +61,12 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
             subtitle: "查看独立调色盘页面，包含颜色板、颜色条和手动输入。",
             iconName: "paintpalette",
             destinationBuilder: { ColorPickerViewController() }
+        ),
+        DemoEntryItem(
+            title: "More Menu",
+            subtitle: "演示导航栏 More 按钮，以及 iPhone 和 iPad 上不同的浮层卡片位置。",
+            iconName: "ellipsis.circle",
+            destinationBuilder: { MoreMenuViewController() }
         )
     ]
 
@@ -73,8 +79,6 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
         title = "入口"
         view.backgroundColor = .systemBackground
         navigationItem.largeTitleDisplayMode = .inline
-        
-        // 测试
 
         [titleLabel, subtitleLabel, collectionView].forEach(view.addSubview)
         makeConstraints()
