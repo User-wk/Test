@@ -209,8 +209,7 @@ final class GearRingView: UIView {
     private func handleTap(_ gesture: UITapGestureRecognizer) {
         switch interactionMode {
         case .tapSegment:
-            // 这一种交互不是简单地“点到哪就算哪”，而是先把点击位置
-            // 转成相对于圆心的几何信息，再分别判断：
+            // 这一种交互不是简单地“点到哪就算哪”，而是先把点击位置转成相对于圆心的几何信息，再分别判断：
             // 1. 点的是不是中心圆；
             // 2. 点的是不是环形轨道的有效宽度内；
             // 3. 点到的角度是不是落在某个分段上，而不是分段之间的空隙。

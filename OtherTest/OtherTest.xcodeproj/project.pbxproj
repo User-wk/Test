@@ -8,11 +8,41 @@
 
 /* Begin PBXBuildFile section */
 		9C9865ACDCF107870B4188AB /* Pods_OtherTest.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F1939B0ECA24CBEB023B81A8 /* Pods_OtherTest.framework */; };
+		CE63979B2FFCE65C00A14615 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE63979A2FFCE65C00A14615 /* WidgetKit.framework */; };
+		CE63979D2FFCE65C00A14615 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE63979C2FFCE65C00A14615 /* SwiftUI.framework */; };
+		CE6397AE2FFCE65D00A14615 /* LiveActivityExtensionExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = CE6397992FFCE65C00A14615 /* LiveActivityExtensionExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CE6397AC2FFCE65D00A14615 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = CED7A8952FE8CFA900E8FDC8 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = CE6397982FFCE65C00A14615;
+			remoteInfo = LiveActivityExtensionExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		CE6397AF2FFCE65D00A14615 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				CE6397AE2FFCE65D00A14615 /* LiveActivityExtensionExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0424791EFE0E670A3B898560 /* Pods-OtherTest.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OtherTest.debug.xcconfig"; path = "Target Support Files/Pods-OtherTest/Pods-OtherTest.debug.xcconfig"; sourceTree = "<group>"; };
 		908C974C171146CB4D1D4272 /* Pods-OtherTest.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-OtherTest.release.xcconfig"; path = "Target Support Files/Pods-OtherTest/Pods-OtherTest.release.xcconfig"; sourceTree = "<group>"; };
+		CE6397992FFCE65C00A14615 /* LiveActivityExtensionExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = LiveActivityExtensionExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE63979A2FFCE65C00A14615 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		CE63979C2FFCE65C00A14615 /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		CED7A89D2FE8CFA900E8FDC8 /* OtherTest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = OtherTest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F1939B0ECA24CBEB023B81A8 /* Pods_OtherTest.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_OtherTest.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -25,6 +55,13 @@
 			);
 			target = CED7A89C2FE8CFA900E8FDC8 /* OtherTest */;
 		};
+		CE6397B32FFCE65D00A14615 /* Exceptions for "LiveActivityExtension" folder in "LiveActivityExtensionExtension" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = CE6397982FFCE65C00A14615 /* LiveActivityExtensionExtension */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -36,9 +73,26 @@
 			path = OtherTest;
 			sourceTree = "<group>";
 		};
+		CE63979E2FFCE65C00A14615 /* LiveActivityExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				CE6397B32FFCE65D00A14615 /* Exceptions for "LiveActivityExtension" folder in "LiveActivityExtensionExtension" target */,
+			);
+			path = LiveActivityExtension;
+			sourceTree = "<group>";
+		};
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		CE6397962FFCE65C00A14615 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CE63979D2FFCE65C00A14615 /* SwiftUI.framework in Frameworks */,
+				CE63979B2FFCE65C00A14615 /* WidgetKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CED7A89A2FE8CFA900E8FDC8 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -63,6 +117,7 @@
 			isa = PBXGroup;
 			children = (
 				CE595B842FEA264700F29241 /* OtherTest */,
+				CE63979E2FFCE65C00A14615 /* LiveActivityExtension */,
 				CED7A89E2FE8CFA900E8FDC8 /* Products */,
 				BBD6EDF34320CA47123A2F91 /* Pods */,
 				F4EB788854F7DA288154C521 /* Frameworks */,
@@ -73,6 +128,7 @@
 			isa = PBXGroup;
 			children = (
 				CED7A89D2FE8CFA900E8FDC8 /* OtherTest.app */,
+				CE6397992FFCE65C00A14615 /* LiveActivityExtensionExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -81,6 +137,8 @@
 			isa = PBXGroup;
 			children = (
 				F1939B0ECA24CBEB023B81A8 /* Pods_OtherTest.framework */,
+				CE63979A2FFCE65C00A14615 /* WidgetKit.framework */,
+				CE63979C2FFCE65C00A14615 /* SwiftUI.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -88,6 +146,28 @@
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
+		CE6397982FFCE65C00A14615 /* LiveActivityExtensionExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CE6397B22FFCE65D00A14615 /* Build configuration list for PBXNativeTarget "LiveActivityExtensionExtension" */;
+			buildPhases = (
+				CE6397952FFCE65C00A14615 /* Sources */,
+				CE6397962FFCE65C00A14615 /* Frameworks */,
+				CE6397972FFCE65C00A14615 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				CE63979E2FFCE65C00A14615 /* LiveActivityExtension */,
+			);
+			name = LiveActivityExtensionExtension;
+			packageProductDependencies = (
+			);
+			productName = LiveActivityExtensionExtension;
+			productReference = CE6397992FFCE65C00A14615 /* LiveActivityExtensionExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 		CED7A89C2FE8CFA900E8FDC8 /* OtherTest */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = CED7A8B02FE8CFAB00E8FDC8 /* Build configuration list for PBXNativeTarget "OtherTest" */;
@@ -97,10 +177,12 @@
 				CED7A89A2FE8CFA900E8FDC8 /* Frameworks */,
 				CED7A89B2FE8CFA900E8FDC8 /* Resources */,
 				9453A149F5639829EC58E683 /* [CP] Embed Pods Frameworks */,
+				CE6397AF2FFCE65D00A14615 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				CE6397AD2FFCE65D00A14615 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				CE595B842FEA264700F29241 /* OtherTest */,
@@ -120,6 +202,9 @@
 				LastSwiftUpdateCheck = 2610;
 				LastUpgradeCheck = 2610;
 				TargetAttributes = {
+					CE6397982FFCE65C00A14615 = {
+						CreatedOnToolsVersion = 26.1.1;
+					};
 					CED7A89C2FE8CFA900E8FDC8 = {
 						CreatedOnToolsVersion = 26.1.1;
 					};
@@ -140,11 +225,19 @@
 			projectRoot = "";
 			targets = (
 				CED7A89C2FE8CFA900E8FDC8 /* OtherTest */,
+				CE6397982FFCE65C00A14615 /* LiveActivityExtensionExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		CE6397972FFCE65C00A14615 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CED7A89B2FE8CFA900E8FDC8 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -201,6 +294,13 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		CE6397952FFCE65C00A14615 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		CED7A8992FE8CFA900E8FDC8 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -210,7 +310,75 @@
 		};
 /* End PBXSourcesBuildPhase section */
 
+/* Begin PBXTargetDependency section */
+		CE6397AD2FFCE65D00A14615 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = CE6397982FFCE65C00A14615 /* LiveActivityExtensionExtension */;
+			targetProxy = CE6397AC2FFCE65D00A14615 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
 /* Begin XCBuildConfiguration section */
+		CE6397B02FFCE65D00A14615 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WYJ637CA26;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LiveActivityExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LiveActivityExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.camerasideas.Peachy.OtherTest.LiveActivityExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		CE6397B12FFCE65D00A14615 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = WidgetBackground;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = WYJ637CA26;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = LiveActivityExtension/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = LiveActivityExtension;
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.camerasideas.Peachy.OtherTest.LiveActivityExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
 		CED7A8B12FE8CFAB00E8FDC8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 0424791EFE0E670A3B898560 /* Pods-OtherTest.debug.xcconfig */;
@@ -403,6 +571,15 @@
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
+		CE6397B22FFCE65D00A14615 /* Build configuration list for PBXNativeTarget "LiveActivityExtensionExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				CE6397B02FFCE65D00A14615 /* Debug */,
+				CE6397B12FFCE65D00A14615 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		CED7A8982FE8CFA900E8FDC8 /* Build configuration list for PBXProject "OtherTest" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (

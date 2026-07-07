@@ -67,6 +67,18 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
             subtitle: "演示导航栏 More 按钮，以及 iPhone 和 iPad 上不同的浮层卡片位置。",
             iconName: "ellipsis.circle",
             destinationBuilder: { MoreMenuViewController() }
+        ),
+        DemoEntryItem(
+            title: "StoreKit Local",
+            subtitle: "使用本地 .storekit 文件解析商品并完成订阅测试，适合学习本地调试流程。",
+            iconName: "cart.badge.plus",
+            destinationBuilder: { StoreKitSubscriptionViewController() }
+        ),
+        DemoEntryItem(
+            title: "StoreKit Connect",
+            subtitle: "从 App Store Connect 在线拉取月、年订阅商品；同组有效期内不重复购买。",
+            iconName: "shippingbox",
+            destinationBuilder: { StoreKitConnectViewController() }
         )
     ]
 
