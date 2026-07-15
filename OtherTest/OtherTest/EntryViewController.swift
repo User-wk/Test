@@ -79,6 +79,12 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
             subtitle: "从 App Store Connect 在线拉取月、年订阅商品；同组有效期内不重复购买。",
             iconName: "shippingbox",
             destinationBuilder: { StoreKitConnectViewController() }
+        ),
+        DemoEntryItem(
+            title: "自定义绘图的使用",
+            subtitle: "使用UIGraphicsGetCurrentContext、UIBezierPath画消息矩形框",
+            iconName: "hand.draw",
+            destinationBuilder: { GraphicsViewController() }
         )
     ]
 
