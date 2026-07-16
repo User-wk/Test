@@ -64,9 +64,6 @@ class GraphicsViewController: UIViewController {
         installUI()
         appendMessage(content: randomMessage(), side: .left)
         appendMessage(content: randomMessage(), side: .right)
-        
-        // 测试 revert
-        // 算法建立的飞机啊；了飞机啊带来健康；是江东父老是否看见了；发撒减肥了；阿觉得浪费啊放假啦
     }
     
     private func installUI() {
