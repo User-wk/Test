@@ -93,6 +93,8 @@ class GraphicsViewController: UIViewController {
             make.bottom.equalTo(view.safeAreaLayoutGuide).offset(-12)
             make.height.equalTo(44)
         }
+        
+        // B做了一些改动
     }
     
     private func appendMessage(content: String, side: MessageSide) {
