@@ -64,8 +64,6 @@ class GraphicsViewController: UIViewController {
         installUI()
         appendMessage(content: randomMessage(), side: .left)
         appendMessage(content: randomMessage(), side: .right)
-        
-        // A做了一些改动...
     }
     
     private func installUI() {
