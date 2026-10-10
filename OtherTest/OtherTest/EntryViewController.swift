@@ -69,6 +69,18 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
             destinationBuilder: { ColorPickerViewController() }
         ),
         DemoEntryItem(
+            title: "系统浮层选择菜单",
+            subtitle: "原生分辨率菜单，将系统金币表情和消耗量放在分辨率文字后面。",
+            iconName: "chevron.up.chevron.down",
+            destinationBuilder: { FloatingSelectionViewController() }
+        ),
+        DemoEntryItem(
+            title: "自定义浮层选择菜单",
+            subtitle: "系统 Popover 动画 + 自定义右侧图片布局，可与原生 UIMenu 对比。",
+            iconName: "rectangle.and.hand.point.up.left",
+            destinationBuilder: { CustomMenuViewController() }
+        ),
+        DemoEntryItem(
             title: "StoreKit Local",
             subtitle: "使用本地 .storekit 文件解析商品并完成订阅测试，适合学习本地调试流程。",
             iconName: "cart.badge.plus",
