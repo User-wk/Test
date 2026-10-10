@@ -51,6 +51,12 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
 
     private lazy var demoItems: [DemoEntryItem] = [
         DemoEntryItem(
+            title: "AudioVideo",
+            subtitle: "从相册选择视频并播放，可调整播放倍速和音量。",
+            iconName: "play.rectangle",
+            destinationBuilder: { AudioVideoViewController() }
+        ),
+        DemoEntryItem(
             title: "Slider",
             subtitle: "查看独立滑杆页面，包含两个 CenteredNeutralSlider 示例。",
             iconName: "slider.horizontal.3",
@@ -61,12 +67,6 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
             subtitle: "查看独立调色盘页面，包含颜色板、颜色条和手动输入。",
             iconName: "paintpalette",
             destinationBuilder: { ColorPickerViewController() }
-        ),
-        DemoEntryItem(
-            title: "More Menu",
-            subtitle: "演示导航栏 More 按钮，以及 iPhone 和 iPad 上不同的浮层卡片位置。",
-            iconName: "ellipsis.circle",
-            destinationBuilder: { MoreMenuViewController() }
         ),
         DemoEntryItem(
             title: "StoreKit Local",
@@ -85,7 +85,7 @@ final class EntryViewController: UIViewController, UICollectionViewDataSource, U
             subtitle: "使用UIGraphicsGetCurrentContext、UIBezierPath画消息矩形框",
             iconName: "hand.draw",
             destinationBuilder: { GraphicsViewController() }
-        )
+        ),
     ]
 
     override func viewDidLoad() {
