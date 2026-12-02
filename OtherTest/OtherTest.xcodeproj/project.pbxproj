@@ -8,8 +8,11 @@
 
 /* Begin PBXBuildFile section */
 		1DA85602A939F2F35CF4D7AE /* Pods_MainApp.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6714EFE504858E052AEC61BF /* Pods_MainApp.framework */; };
+		6C1D0EA546AD42EA97A4564F /* Home.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CE9B914730BFBED20077EA91 /* Home.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		6F0B0025A94C45F819104C3A /* AudioVideo.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = E162DBB2DE9B4C3F6074E965 /* AudioVideo.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		7EBAB0669E3ED7E4DB5984B2 /* LifeCycle.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 41F7C1CC17EC72887908489A /* LifeCycle.framework */; };
 		862AFCFA17B59546A73B5095 /* TestUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CC9E7E05918699ACA35B317F /* TestUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
+		8AD20EFC765BC1D7D39AC849 /* LifeCycle.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 41F7C1CC17EC72887908489A /* LifeCycle.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A7658EB1A25FA1729D958825 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = DD277A6598D1B1572B92D4FA /* LaunchScreen.storyboard */; };
 		CE9B902030BEC4770077EA91 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CE9B900530BEC4770077EA91 /* Assets.xcassets */; };
 		CE9B914330BEF08E0077EA91 /* AudioVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E162DBB2DE9B4C3F6074E965 /* AudioVideo.framework */; };
@@ -25,6 +28,9 @@
 			dstSubfolderSpec = 10;
 			files = (
 				862AFCFA17B59546A73B5095 /* TestUI.framework in Embed Frameworks */,
+				8AD20EFC765BC1D7D39AC849 /* LifeCycle.framework in Embed Frameworks */,
+				6C1D0EA546AD42EA97A4564F /* Home.framework in Embed Frameworks */,
+				6F0B0025A94C45F819104C3A /* AudioVideo.framework in Embed Frameworks */,
 			);
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
@@ -43,7 +49,6 @@
 		CE9B914730BFBED20077EA91 /* Home.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = Home.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE9B915E30BFE6280077EA91 /* main.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
 		CED7A89D2FE8CFA900E8FDC8 /* MainApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = MainApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
-		D7B10F6CE5C2851B09C89BBC /* StoreKitConnect.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = StoreKitConnect.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		DD277A6598D1B1572B92D4FA /* LaunchScreen.storyboard */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		E162DBB2DE9B4C3F6074E965 /* AudioVideo.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = AudioVideo.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -124,7 +129,6 @@
 				B877D2EE02ED6DE1C08A99AD /* Entry.framework */,
 				E162DBB2DE9B4C3F6074E965 /* AudioVideo.framework */,
 				CC9E7E05918699ACA35B317F /* TestUI.framework */,
-				D7B10F6CE5C2851B09C89BBC /* StoreKitConnect.framework */,
 				6714EFE504858E052AEC61BF /* Pods_MainApp.framework */,
 				41F7C1CC17EC72887908489A /* LifeCycle.framework */,
 			);
@@ -209,13 +213,9 @@
 			inputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-MainApp/Pods-MainApp-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
-			inputPaths = (
-			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
 				"${PODS_ROOT}/Target Support Files/Pods-MainApp/Pods-MainApp-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			outputPaths = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;

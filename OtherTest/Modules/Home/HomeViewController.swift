@@ -7,7 +7,6 @@
 
 import AudioVideo
 import SnapKit
-import StoreKitConnect
 import TestUI
 import UIKit
 
@@ -86,12 +85,6 @@ public final class HomeViewController: UIViewController {
             subtitle: "系统 Popover 动画 + 自定义右侧图片布局，可与原生 UIMenu 对比。",
             iconName: "rectangle.and.hand.point.up.left",
             destinationBuilder: { CustomMenuViewController() }
-        ),
-        DemoEntryItem(
-            title: "StoreKit Connect",
-            subtitle: "从 App Store Connect 在线拉取月、年订阅商品；同组有效期内不重复购买。",
-            iconName: "shippingbox",
-            destinationBuilder: { StoreKitConnectViewController() }
         ),
         DemoEntryItem(
             title: "自定义绘图的使用",

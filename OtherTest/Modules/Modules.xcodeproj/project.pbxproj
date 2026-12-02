@@ -64,14 +64,11 @@
 		342BE00161F3E09801306F64 /* Pods_AudioVideo.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_AudioVideo.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		570FFAAE1F5287CF6A3B4429 /* Pods-LifeCycle.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LifeCycle.debug.xcconfig"; path = "Target Support Files/Pods-LifeCycle/Pods-LifeCycle.debug.xcconfig"; sourceTree = "<group>"; };
 		80D60F438F661095F0AD7A25 /* Pods-TestUI.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TestUI.debug.xcconfig"; path = "Target Support Files/Pods-TestUI/Pods-TestUI.debug.xcconfig"; sourceTree = "<group>"; };
-		877EB3D1EDB303BE5120AA23 /* Pods-StoreKitConnect.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-StoreKitConnect.debug.xcconfig"; path = "Target Support Files/Pods-StoreKitConnect/Pods-StoreKitConnect.debug.xcconfig"; sourceTree = "<group>"; };
 		980959C3261EAC0B3AE7409A /* Pods_LifeCycle.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_LifeCycle.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		9D7867E8F6A1C623919DF87C /* Pods-AudioVideo.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AudioVideo.release.xcconfig"; path = "Target Support Files/Pods-AudioVideo/Pods-AudioVideo.release.xcconfig"; sourceTree = "<group>"; };
 		9DF3CCE812FC81111ADB6A26 /* Pods-Home.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Home.release.xcconfig"; path = "Target Support Files/Pods-Home/Pods-Home.release.xcconfig"; sourceTree = "<group>"; };
 		A9AF695F181663AEDF8535AF /* Pods_Home.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Home.framework; sourceTree = BUILT_PRODUCTS_DIR; };
-		A9B7A0F699B2D7CEDF38F6BD /* Pods-StoreKitConnect.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-StoreKitConnect.release.xcconfig"; path = "Target Support Files/Pods-StoreKitConnect/Pods-StoreKitConnect.release.xcconfig"; sourceTree = "<group>"; };
 		BDB26DA298EB622EFE00DF8A /* Pods-AudioVideo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AudioVideo.debug.xcconfig"; path = "Target Support Files/Pods-AudioVideo/Pods-AudioVideo.debug.xcconfig"; sourceTree = "<group>"; };
-		C5DE6DAA5A1EB534252FA8CD /* Pods_StoreKitConnect.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_StoreKitConnect.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE9B907230BEE2520077EA91 /* HomeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewController.swift; sourceTree = "<group>"; };
 		CE9B907B30BEE2520077EA91 /* ColorPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPickerView.swift; sourceTree = "<group>"; };
 		CE9B907C30BEE2520077EA91 /* ColorPickerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPickerViewController.swift; sourceTree = "<group>"; };
@@ -146,8 +143,6 @@
 			children = (
 				BDB26DA298EB622EFE00DF8A /* Pods-AudioVideo.debug.xcconfig */,
 				9D7867E8F6A1C623919DF87C /* Pods-AudioVideo.release.xcconfig */,
-				877EB3D1EDB303BE5120AA23 /* Pods-StoreKitConnect.debug.xcconfig */,
-				A9B7A0F699B2D7CEDF38F6BD /* Pods-StoreKitConnect.release.xcconfig */,
 				80D60F438F661095F0AD7A25 /* Pods-TestUI.debug.xcconfig */,
 				F6461143735648D6A7B1EAF3 /* Pods-TestUI.release.xcconfig */,
 				E5E11F2174A4DE959B349E66 /* Pods-Home.debug.xcconfig */,
@@ -163,7 +158,6 @@
 			isa = PBXGroup;
 			children = (
 				342BE00161F3E09801306F64 /* Pods_AudioVideo.framework */,
-				C5DE6DAA5A1EB534252FA8CD /* Pods_StoreKitConnect.framework */,
 				E9589807395149624CC77F30 /* Pods_TestUI.framework */,
 				A9AF695F181663AEDF8535AF /* Pods_Home.framework */,
 				980959C3261EAC0B3AE7409A /* Pods_LifeCycle.framework */,
