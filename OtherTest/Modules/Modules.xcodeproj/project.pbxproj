@@ -15,7 +15,6 @@
 		CE9B90FF30BEEB280077EA91 /* TimelineView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90F730BEEB280077EA91 /* TimelineView.swift */; };
 		CE9B910030BEEB280077EA91 /* AssetPickerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90F930BEEB280077EA91 /* AssetPickerViewController.swift */; };
 		CE9B910130BEEB280077EA91 /* AssetPreviewViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90FA30BEEB280077EA91 /* AssetPreviewViewController.swift */; };
-		CE9B910230BEEB280077EA91 /* AudioVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90FB30BEEB280077EA91 /* AudioVideo.swift */; };
 		CE9B910330BEEB280077EA91 /* AudioVideoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90FC30BEEB280077EA91 /* AudioVideoViewController.swift */; };
 		CE9B910430BEEB280077EA91 /* PhotoVideoRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */; };
 		CE9B913630BEEC120077EA91 /* ColorPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B907B30BEE2520077EA91 /* ColorPickerView.swift */; };
@@ -32,6 +31,7 @@
 		CE9B914130BEEC9C0077EA91 /* HomeViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B907230BEE2520077EA91 /* HomeViewController.swift */; };
 		CE9B916030BFE6490077EA91 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B915930BFE5EA0077EA91 /* AppDelegate.swift */; };
 		CE9B916130BFE64F0077EA91 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B915A30BFE5EA0077EA91 /* SceneDelegate.swift */; };
+		CEB7AF6130C10A3200FD3F47 /* AssetPickerCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB7AF6030C10A3100FD3F47 /* AssetPickerCell.swift */; };
 		E35B2078B5AA7D1E021BD585 /* Pods_TestUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9589807395149624CC77F30 /* Pods_TestUI.framework */; };
 		F9B26CA00B90EECEB1C2C22D /* AudioVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE9B90E530BEEAC50077EA91 /* AudioVideo.framework */; };
 /* End PBXBuildFile section */
@@ -85,7 +85,6 @@
 		CE9B90F730BEEB280077EA91 /* TimelineView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimelineView.swift; sourceTree = "<group>"; };
 		CE9B90F930BEEB280077EA91 /* AssetPickerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPickerViewController.swift; sourceTree = "<group>"; };
 		CE9B90FA30BEEB280077EA91 /* AssetPreviewViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPreviewViewController.swift; sourceTree = "<group>"; };
-		CE9B90FB30BEEB280077EA91 /* AudioVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioVideo.swift; sourceTree = "<group>"; };
 		CE9B90FC30BEEB280077EA91 /* AudioVideoViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioVideoViewController.swift; sourceTree = "<group>"; };
 		CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhotoVideoRenderer.swift; sourceTree = "<group>"; };
 		CE9B910A30BEEB810077EA91 /* Home.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Home.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -93,6 +92,7 @@
 		CE9B914F30BFC15F0077EA91 /* LifeCycle.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = LifeCycle.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CE9B915930BFE5EA0077EA91 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		CE9B915A30BFE5EA0077EA91 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
+		CEB7AF6030C10A3100FD3F47 /* AssetPickerCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetPickerCell.swift; sourceTree = "<group>"; };
 		DE345B29B3A89A0EF6B7F7EF /* Pods-LifeCycle.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LifeCycle.release.xcconfig"; path = "Target Support Files/Pods-LifeCycle/Pods-LifeCycle.release.xcconfig"; sourceTree = "<group>"; };
 		E5E11F2174A4DE959B349E66 /* Pods-Home.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Home.debug.xcconfig"; path = "Target Support Files/Pods-Home/Pods-Home.debug.xcconfig"; sourceTree = "<group>"; };
 		E9589807395149624CC77F30 /* Pods_TestUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_TestUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -241,7 +241,6 @@
 			children = (
 				CE9B914230BEEF930077EA91 /* AssetPicker */,
 				CE9B90F830BEEB280077EA91 /* Timeline */,
-				CE9B90FB30BEEB280077EA91 /* AudioVideo.swift */,
 				CE9B90FC30BEEB280077EA91 /* AudioVideoViewController.swift */,
 			);
 			path = AudioVideo;
@@ -269,6 +268,7 @@
 		CE9B914230BEEF930077EA91 /* AssetPicker */ = {
 			isa = PBXGroup;
 			children = (
+				CEB7AF6030C10A3100FD3F47 /* AssetPickerCell.swift */,
 				CE9B90F930BEEB280077EA91 /* AssetPickerViewController.swift */,
 				CE9B90FA30BEEB280077EA91 /* AssetPreviewViewController.swift */,
 				CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */,
@@ -573,7 +573,7 @@
 				CE9B90FF30BEEB280077EA91 /* TimelineView.swift in Sources */,
 				CE9B910030BEEB280077EA91 /* AssetPickerViewController.swift in Sources */,
 				CE9B910130BEEB280077EA91 /* AssetPreviewViewController.swift in Sources */,
-				CE9B910230BEEB280077EA91 /* AudioVideo.swift in Sources */,
+				CEB7AF6130C10A3200FD3F47 /* AssetPickerCell.swift in Sources */,
 				CE9B910330BEEB280077EA91 /* AudioVideoViewController.swift in Sources */,
 				CE9B910430BEEB280077EA91 /* PhotoVideoRenderer.swift in Sources */,
 			);

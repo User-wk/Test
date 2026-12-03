@@ -2,7 +2,7 @@
 //  AssetPreviewViewController.swift
 //  OtherTest
 //
-//  Created by user on 2026/12/01.
+//  Created by wk on 2026/12/01.
 
 import AVFoundation
 import Photos
@@ -10,10 +10,7 @@ import PhotosUI
 import SnapKit
 import UIKit
 
-/// 仅供长按预览，不创建编辑时间线或触发导入。
 final class AssetPreviewViewController: UIViewController {
-
-    // MARK: - Properties
 
     private let asset: PHAsset
 
@@ -27,13 +24,13 @@ final class AssetPreviewViewController: UIViewController {
 
     private lazy var imageView: UIImageView = {
         let imageView = UIImageView()
-        imageView.contentMode = .scaleAspectFit
+        imageView.contentMode = .scaleAspectFill
         return imageView
     }()
 
     private lazy var livePhotoView: PHLivePhotoView = {
         let livePhotoView = PHLivePhotoView()
-        livePhotoView.contentMode = .scaleAspectFit
+        livePhotoView.contentMode = .scaleAspectFill
         livePhotoView.isHidden = true
         return livePhotoView
     }()
@@ -45,17 +42,8 @@ final class AssetPreviewViewController: UIViewController {
 
     private lazy var playerLayer: AVPlayerLayer = {
         let layer = AVPlayerLayer(player: player)
-        layer.videoGravity = .resizeAspect
+        layer.videoGravity = .resizeAspectFill
         return layer
-    }()
-
-    private lazy var messageLabel: UILabel = {
-        let label = UILabel()
-        label.textColor = .white
-        label.textAlignment = .center
-        label.numberOfLines = 0
-        label.font = .systemFont(ofSize: 14)
-        return label
     }()
 
     // MARK: - Life Cycle
@@ -112,7 +100,7 @@ final class AssetPreviewViewController: UIViewController {
 
     // MARK: - Public
 
-    internal func stopPlayback() {
+    func stopPlayback() {
         isPreviewVisible = false
         player.pause()
         livePhotoView.stopPlayback()
@@ -122,11 +110,9 @@ final class AssetPreviewViewController: UIViewController {
 
     private func installUI() {
         view.backgroundColor = .black
-        // 视频加载期间使用网格缩略图作为占位，播放器就绪后覆盖它。
         view.addSubview(imageView)
         view.layer.addSublayer(playerLayer)
         view.addSubview(livePhotoView)
-        view.addSubview(messageLabel)
     }
 
     private func makeConstraints() {
@@ -136,15 +122,11 @@ final class AssetPreviewViewController: UIViewController {
         livePhotoView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
-        messageLabel.snp.makeConstraints { make in
-            make.edges.equalToSuperview().inset(16)
-        }
     }
 
     private func loadPreview() {
         imageView.image = thumbnail
-        let targetSize = CGSize(width: preferredContentSize.width * traitCollection.displayScale,
-                                height: preferredContentSize.height * traitCollection.displayScale)
+        let targetSize = CGSize(width: preferredContentSize.width * traitCollection.displayScale, height: preferredContentSize.height * traitCollection.displayScale)
         if asset.mediaType == .video {
             let options = PHVideoRequestOptions()
             options.isNetworkAccessAllowed = true
@@ -152,7 +134,6 @@ final class AssetPreviewViewController: UIViewController {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     guard let item else {
-                        self.showFailure()
                         return
                     }
                     self.player.replaceCurrentItem(with: item)
@@ -170,7 +151,6 @@ final class AssetPreviewViewController: UIViewController {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     guard let photo else {
-                        self.showFailure()
                         return
                     }
                     self.livePhotoView.livePhoto = photo
@@ -189,16 +169,11 @@ final class AssetPreviewViewController: UIViewController {
                 Task { @MainActor [weak self] in
                     guard let self else { return }
                     guard let image else {
-                        self.showFailure()
                         return
                     }
                     self.imageView.image = image
                 }
             })
         }
-    }
-
-    private func showFailure() {
-        messageLabel.text = "预览加载失败，请重试"
     }
 }

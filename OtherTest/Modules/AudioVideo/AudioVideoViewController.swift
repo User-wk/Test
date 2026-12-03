@@ -252,12 +252,12 @@ public final class AudioVideoViewController: UIViewController {
 
     // MARK: - Life Cycle
 
-    init(asset: PHAsset) {
+    public init(asset: PHAsset) {
         selectedAsset = asset
         super.init(nibName: nil, bundle: nil)
     }
 
-    required init?(coder: NSCoder) {
+    public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 

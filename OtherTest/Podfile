@@ -24,3 +24,15 @@ modules_project.targets.each do |framework_target|
     all_frameworks
   end
 end
+
+post_install do |installer|
+  # Xcode may resolve TOOLCHAIN_DIR to Metal, which has no Swift runtime libraries.
+  Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |path|
+    content = File.read(path)
+    updated = content.gsub(
+      '${TOOLCHAIN_DIR}/usr/lib/swift',
+      '${DEVELOPER_DIR}/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift'
+    )
+    File.write(path, updated) if updated != content
+  end
+end

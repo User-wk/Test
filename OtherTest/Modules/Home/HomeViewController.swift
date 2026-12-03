@@ -59,7 +59,12 @@ public final class HomeViewController: UIViewController {
             subtitle: "视频处理相关内容",
             iconName: "play.rectangle",
             destinationBuilder: {
-                AudioVideoModule.makeViewController()
+                let picker = AssetPickerViewController()
+                picker.onSelect = { [weak picker] asset in
+                    let controller = AudioVideoViewController(asset: asset)
+                    picker?.navigationController?.pushViewController(controller, animated: true)
+                }
+                return picker
             }
         ),
         DemoEntryItem(
