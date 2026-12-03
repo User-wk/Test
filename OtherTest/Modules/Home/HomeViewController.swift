@@ -5,7 +5,7 @@
 //  Created by User on 2026/6/23.
 //
 
-import AudioVideo
+import CTMediator
 import SnapKit
 import TestUI
 import UIKit
@@ -14,7 +14,7 @@ fileprivate struct DemoEntryItem {
     let title: String
     let subtitle: String
     let iconName: String
-    let destinationBuilder: () -> UIViewController
+    let destinationBuilder: () -> UIViewController?
 }
 
 public final class HomeViewController: UIViewController {
@@ -59,12 +59,7 @@ public final class HomeViewController: UIViewController {
             subtitle: "视频处理相关内容",
             iconName: "play.rectangle",
             destinationBuilder: {
-                let picker = AssetPickerViewController()
-                picker.onSelect = { [weak picker] asset in
-                    let controller = AudioVideoViewController(asset: asset)
-                    picker?.navigationController?.pushViewController(controller, animated: true)
-                }
-                return picker
+                CTMediator.sharedInstance().audioVideoAssetPickerViewController()
             }
         ),
         DemoEntryItem(
@@ -174,7 +169,12 @@ extension HomeViewController: UICollectionViewDataSource {
 
 extension HomeViewController: UICollectionViewDelegateFlowLayout {
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
-        let destination = demoItems[indexPath.item].destinationBuilder()
+        guard let destination = demoItems[indexPath.item].destinationBuilder() else {
+            let alert = UIAlertController(title: "无法打开页面", message: "请稍后重试。", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "确定", style: .default))
+            present(alert, animated: true)
+            return
+        }
         navigationController?.pushViewController(destination, animated: true)
     }
 

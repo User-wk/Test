@@ -6,6 +6,7 @@ use_frameworks!
 
 def all_frameworks
   pod 'SnapKit', '~> 5.7.0'
+  pod 'CTMediator', '~> 48.0.0'
 end
 
 
@@ -26,6 +27,15 @@ modules_project.targets.each do |framework_target|
 end
 
 post_install do |installer|
+  # CTMediator's old deployment target requires libarclite, which modern Xcode no longer includes.
+  installer.pods_project.targets.each do |target|
+    next unless target.name == 'CTMediator'
+
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '26.0'
+    end
+  end
+
   # Xcode may resolve TOOLCHAIN_DIR to Metal, which has no Swift runtime libraries.
   Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |path|
     content = File.read(path)

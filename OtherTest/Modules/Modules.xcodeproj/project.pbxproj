@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		2FE41A005FAD6B0716815A71 /* CTMediatorExtension.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C488D45100836E5B657C7FE /* CTMediatorExtension.swift */; };
 		39C4336A52AD5D76BD81B29E /* Pods_Home.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A9AF695F181663AEDF8535AF /* Pods_Home.framework */; };
 		7A3C208264F757ADA02D1A87 /* Home.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE9B910A30BEEB810077EA91 /* Home.framework */; };
 		9EDB2A00AC04103DF354CA78 /* Pods_AudioVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 342BE00161F3E09801306F64 /* Pods_AudioVideo.framework */; };
@@ -32,8 +33,8 @@
 		CE9B916030BFE6490077EA91 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B915930BFE5EA0077EA91 /* AppDelegate.swift */; };
 		CE9B916130BFE64F0077EA91 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B915A30BFE5EA0077EA91 /* SceneDelegate.swift */; };
 		CEB7AF6130C10A3200FD3F47 /* AssetPickerCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEB7AF6030C10A3100FD3F47 /* AssetPickerCell.swift */; };
+		D6E93F5CF2F15D3B0B3A045F /* Target_AudioVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D689670B501336962C18A3B /* Target_AudioVideo.swift */; };
 		E35B2078B5AA7D1E021BD585 /* Pods_TestUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E9589807395149624CC77F30 /* Pods_TestUI.framework */; };
-		F9B26CA00B90EECEB1C2C22D /* AudioVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE9B90E530BEEAC50077EA91 /* AudioVideo.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -43,13 +44,6 @@
 			proxyType = 1;
 			remoteGlobalIDString = CE9B911830BEEBAD0077EA91;
 			remoteInfo = TestUI;
-		};
-		8A10968C1F79225201DAE538 /* PBXContainerItemProxy */ = {
-			isa = PBXContainerItemProxy;
-			containerPortal = CE9B905830BEE0BF0077EA91 /* Project object */;
-			proxyType = 1;
-			remoteGlobalIDString = CE9B90E430BEEAC50077EA91;
-			remoteInfo = AudioVideo;
 		};
 		A39BD3CF143CA1BE8E25A2C5 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -63,8 +57,10 @@
 /* Begin PBXFileReference section */
 		342BE00161F3E09801306F64 /* Pods_AudioVideo.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_AudioVideo.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		570FFAAE1F5287CF6A3B4429 /* Pods-LifeCycle.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-LifeCycle.debug.xcconfig"; path = "Target Support Files/Pods-LifeCycle/Pods-LifeCycle.debug.xcconfig"; sourceTree = "<group>"; };
+		5D689670B501336962C18A3B /* Target_AudioVideo.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = Target_AudioVideo.swift; sourceTree = "<group>"; };
 		80D60F438F661095F0AD7A25 /* Pods-TestUI.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-TestUI.debug.xcconfig"; path = "Target Support Files/Pods-TestUI/Pods-TestUI.debug.xcconfig"; sourceTree = "<group>"; };
 		980959C3261EAC0B3AE7409A /* Pods_LifeCycle.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_LifeCycle.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		9C488D45100836E5B657C7FE /* CTMediatorExtension.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = CTMediatorExtension.swift; sourceTree = "<group>"; };
 		9D7867E8F6A1C623919DF87C /* Pods-AudioVideo.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AudioVideo.release.xcconfig"; path = "Target Support Files/Pods-AudioVideo/Pods-AudioVideo.release.xcconfig"; sourceTree = "<group>"; };
 		9DF3CCE812FC81111ADB6A26 /* Pods-Home.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Home.release.xcconfig"; path = "Target Support Files/Pods-Home/Pods-Home.release.xcconfig"; sourceTree = "<group>"; };
 		A9AF695F181663AEDF8535AF /* Pods_Home.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Home.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -112,7 +108,6 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				F9B26CA00B90EECEB1C2C22D /* AudioVideo.framework in Frameworks */,
 				A6899BE507650BD99CF1F5B2 /* TestUI.framework in Frameworks */,
 				39C4336A52AD5D76BD81B29E /* Pods_Home.framework in Frameworks */,
 			);
@@ -169,6 +164,7 @@
 			isa = PBXGroup;
 			children = (
 				CE9B915730BFC1630077EA91 /* LifeCycle */,
+				D7BFF018FF06D740FC23824D /* Routing */,
 				CE9B911230BEEB860077EA91 /* Home */,
 				CE9B90FE30BEEB280077EA91 /* AudioVideo */,
 				CE9B912130BEEBB10077EA91 /* TestUI */,
@@ -239,9 +235,10 @@
 		CE9B90FE30BEEB280077EA91 /* AudioVideo */ = {
 			isa = PBXGroup;
 			children = (
+				5D689670B501336962C18A3B /* Target_AudioVideo.swift */,
+				CEB7AF6230C15CDB00FD3F47 /* Container */,
 				CE9B914230BEEF930077EA91 /* AssetPicker */,
 				CE9B90F830BEEB280077EA91 /* Timeline */,
-				CE9B90FC30BEEB280077EA91 /* AudioVideoViewController.swift */,
 			);
 			path = AudioVideo;
 			sourceTree = "<group>";
@@ -283,6 +280,22 @@
 				CE9B915A30BFE5EA0077EA91 /* SceneDelegate.swift */,
 			);
 			path = LifeCycle;
+			sourceTree = "<group>";
+		};
+		CEB7AF6230C15CDB00FD3F47 /* Container */ = {
+			isa = PBXGroup;
+			children = (
+				CE9B90FC30BEEB280077EA91 /* AudioVideoViewController.swift */,
+			);
+			path = Container;
+			sourceTree = "<group>";
+		};
+		D7BFF018FF06D740FC23824D /* Routing */ = {
+			isa = PBXGroup;
+			children = (
+				9C488D45100836E5B657C7FE /* CTMediatorExtension.swift */,
+			);
+			path = Routing;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -351,7 +364,6 @@
 			buildRules = (
 			);
 			dependencies = (
-				9C30DC1BDC5CFBA08AE6F180 /* PBXTargetDependency */,
 				3F0396C008FDCA324107B46D /* PBXTargetDependency */,
 			);
 			name = Home;
@@ -576,6 +588,7 @@
 				CEB7AF6130C10A3200FD3F47 /* AssetPickerCell.swift in Sources */,
 				CE9B910330BEEB280077EA91 /* AudioVideoViewController.swift in Sources */,
 				CE9B910430BEEB280077EA91 /* PhotoVideoRenderer.swift in Sources */,
+				D6E93F5CF2F15D3B0B3A045F /* Target_AudioVideo.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -584,6 +597,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				CE9B914130BEEC9C0077EA91 /* HomeViewController.swift in Sources */,
+				2FE41A005FAD6B0716815A71 /* CTMediatorExtension.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -628,12 +642,6 @@
 			name = TestUI;
 			target = CE9B911830BEEBAD0077EA91 /* TestUI */;
 			targetProxy = 8976B3D468E7E9B63C46331F /* PBXContainerItemProxy */;
-		};
-		9C30DC1BDC5CFBA08AE6F180 /* PBXTargetDependency */ = {
-			isa = PBXTargetDependency;
-			name = AudioVideo;
-			target = CE9B90E430BEEAC50077EA91 /* AudioVideo */;
-			targetProxy = 8A10968C1F79225201DAE538 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
