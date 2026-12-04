@@ -17,7 +17,7 @@ actor PhotoVideoRenderer {
 
     // MARK: - Public
 
-    internal func writeVideo(from image: UIImage, to outputURL: URL) async throws {
+    internal func writeVideo(from image: UIImage, to outputURL: URL, progress: @MainActor @Sendable (Double) -> Void) async throws {
         guard image.size.width > 0, image.size.height > 0 else {
             throw PhotoVideoError.invalidImage
         }
@@ -26,9 +26,8 @@ actor PhotoVideoRenderer {
         let height = max(2, Int((image.size.height * scale / 2).rounded()) * 2)
         let frame = try makeFrame(image: image, width: width, height: height)
         let writer = try AVAssetWriter(outputURL: outputURL, fileType: .mp4)
-        var didFinish = false
         defer {
-            if !didFinish {
+            if writer.status != .completed {
                 writer.cancelWriting()
                 try? FileManager.default.removeItem(at: outputURL)
             }
@@ -47,9 +46,11 @@ actor PhotoVideoRenderer {
         try writer.start()
         writer.startSession(atSourceTime: .zero)
         let frameRate: Int32 = 30
-        for index in 0..<Int(Self.defaultDuration * Double(frameRate)) {
+        let frameCount = Int(Self.defaultDuration * Double(frameRate))
+        for index in 0..<frameCount {
             try Task.checkCancellation()
             try await receiver.append(frame, with: CMTime(value: Int64(index), timescale: frameRate))
+            await progress(Double(index + 1) / Double(frameCount))
         }
         writer.endSession(atSourceTime: CMTime(seconds: Self.defaultDuration, preferredTimescale: frameRate))
         receiver.finish()
@@ -58,7 +59,6 @@ actor PhotoVideoRenderer {
         guard writer.status == .completed else {
             throw writer.error ?? PhotoVideoError.encodingFailed
         }
-        didFinish = true
     }
 
     // MARK: - Private

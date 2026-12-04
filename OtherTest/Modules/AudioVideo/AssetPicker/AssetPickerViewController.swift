@@ -4,6 +4,7 @@
 //
 //  Created by wk on 2026/12/01.
 
+import AVFoundation
 import Photos
 import PhotosUI
 import SnapKit
@@ -46,7 +47,13 @@ enum AssetPickerFilter: Int, CaseIterable {
 
 public final class AssetPickerViewController: UIViewController {
 
-    public var onSelect: ((PHAsset) -> Void)?
+    internal var onImport: ((AudioVideoEditor, AVAsset, Double, AudioVideoContent) -> Void)?
+
+    private var editor: AudioVideoEditor
+
+    private weak var previousEditorDelegate: AudioVideoEditorDelegate?
+
+    private let progressView = CircularProgressView()
 
     private let filters: [AssetPickerFilter]
 
@@ -117,7 +124,12 @@ public final class AssetPickerViewController: UIViewController {
 
     // MARK: - Life Cycle
 
-    public init() {
+    public convenience init() {
+        self.init(editor: AudioVideoEditor())
+    }
+
+    internal init(editor: AudioVideoEditor) {
+        self.editor = editor
         self.filters = AssetPickerFilter.allCases
         super.init(nibName: nil, bundle: nil)
     }
@@ -161,11 +173,14 @@ public final class AssetPickerViewController: UIViewController {
         title = "选择素材"
         view.backgroundColor = .systemBackground
         navigationItem.largeTitleDisplayMode = .never
-        [filterControl, scrollView, permissionButton].forEach(view.addSubview)
+        [filterControl, scrollView, permissionButton, progressView].forEach(view.addSubview)
         collectionViews.values.forEach(scrollView.addSubview)
     }
 
     private func makeConstraints() {
+        progressView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
         filterControl.snp.makeConstraints { make in
             make.top.equalTo(view.safeAreaLayoutGuide).offset(12)
             make.leading.trailing.equalTo(view.safeAreaLayoutGuide).inset(12)
@@ -284,6 +299,25 @@ public final class AssetPickerViewController: UIViewController {
         return CGSize(width: side, height: side)
     }
 
+    private func importAsset(_ asset: PHAsset) {
+        guard editor.progress == nil, progressView.isHidden else { return }
+        previousEditorDelegate = editor.delegate
+        editor.delegate = self
+        editor.append(asset: asset)
+    }
+
+    private func finishImport(completion: @escaping () -> Void) {
+        progressView.hide { [weak self] in
+            guard let self else { return }
+            self.view.isUserInteractionEnabled = true
+            self.navigationController?.view.isUserInteractionEnabled = true
+            self.navigationController?.isModalInPresentation = false
+            self.editor.delegate = self.previousEditorDelegate
+            self.previousEditorDelegate = nil
+            completion()
+        }
+    }
+
     // MARK: - Action
 
     @objc
@@ -352,7 +386,7 @@ extension AssetPickerViewController: UICollectionViewDataSource,UICollectionView
         previewController?.stopPlayback()
         animator.preferredCommitStyle = .dismiss
         animator.addCompletion { [weak self] in
-            self?.onSelect?(asset)
+            self?.importAsset(asset)
         }
     }
 
@@ -363,7 +397,37 @@ extension AssetPickerViewController: UICollectionViewDataSource,UICollectionView
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
         guard let asset = assetsByCollectionView[collectionView]?.object(at: indexPath.item) else { return }
-        onSelect?(asset)
+        importAsset(asset)
+    }
+}
+
+// MARK: - AudioVideoEditorDelegate
+extension AssetPickerViewController: AudioVideoEditorDelegate {
+
+    func audioVideoEditorDidChangeState(_ editor: AudioVideoEditor) {
+        guard let progress = editor.progress else { return }
+        view.isUserInteractionEnabled = false
+        navigationController?.view.isUserInteractionEnabled = false
+        navigationController?.isModalInPresentation = true
+        progressView.show(progress: progress)
+    }
+
+    func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
+        finishImport { [weak self] in
+            guard let self else { return }
+            // 首次选择后将 editor 交给编辑页，下次返回选择器时从新工程开始。
+            self.editor = AudioVideoEditor()
+            self.onImport?(editor, asset, duration, content)
+        }
+    }
+
+    func audioVideoEditor(_ editor: AudioVideoEditor, didFailImport error: Error) {
+        finishImport { [weak self] in
+            guard let self else { return }
+            let alert = UIAlertController(title: "添加失败", message: error.localizedDescription, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "确定", style: .cancel))
+            self.present(alert, animated: true)
+        }
     }
 }
 
