@@ -192,6 +192,7 @@
 			isa = PBXGroup;
 			children = (
 				AB8A212D4E7D4C5A914C0021 /* AudioVideoEditor.swift */,
+				CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */,
 			);
 			path = Editor;
 			sourceTree = "<group>";
@@ -281,7 +282,6 @@
 				CE9B914230BEEF930077EA91 /* AssetPicker */,
 				AB8A212D4E7D4C5A914C0012 /* VideoPreview */,
 				A67D6E4532AA4C05B71D2232 /* TimelineStrip */,
-				CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */,
 			);
 			path = AudioVideo;
 			sourceTree = "<group>";

@@ -86,6 +86,9 @@ final class VideoPreviewView: UIView {
     /// 按屏幕刷新节奏同步播放进度，可根据播放状态暂停回调。
     private var playbackDisplayLink: CADisplayLink?
 
+    /// 从开始拖动到惯性滚动结束、最终定位完成前，屏蔽播放器进度同步。
+    private var isScrubbing = false
+
     /// 用户已经结束拖动，正在等待最终定位完成。
     private var isFinishingScrub = false
 
@@ -160,8 +163,10 @@ final class VideoPreviewView: UIView {
         
         // 每隔约 0.1 秒接收播放时间回调，在主队列同步进度和代理状态。
         // 使用弱引用，避免播放器持有的回调反过来持有预览视图。
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] time in
-            self?.notifyPlaybackTime(time.seconds)
+        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] _ in
+            guard let self else { return }
+            // 读取当前时间，避免最终定位后收到已排队回调携带的旧时间。
+            self.notifyPlaybackTime(self.currentTime)
         }
         
         updatePlayButton()
@@ -243,6 +248,7 @@ final class VideoPreviewView: UIView {
     internal func beginScrubbing() {
         guard duration > 0 else { return }
         cancelScrubbing()
+        isScrubbing = true
         player.pause()
         updatePlayButton()
     }
@@ -269,6 +275,7 @@ final class VideoPreviewView: UIView {
         pendingSeekTime = nil
         isSeekInProgress = false
         isFinishingScrub = false
+        isScrubbing = false
     }
 
     // MARK: - Private
@@ -316,8 +323,9 @@ final class VideoPreviewView: UIView {
         }
     }
 
-    /// 同步播放进度并通知代理；拖动期间由用户选中的位置主导进度。
+    /// 拖动、惯性滚动和最终定位期间，由用户选中的位置主导进度。
     private func notifyPlaybackTime(_ seconds: Double) {
+        guard !isScrubbing else { return }
         updateProgress(at: seconds)
         delegate?.videoPreviewView(self, didUpdateTime: seconds)
         updatePlayButton()
@@ -378,8 +386,9 @@ final class VideoPreviewView: UIView {
                     // 定位期间收到了新目标，接着定位到最新位置。
                     self.performPendingSeek()
                 } else if self.isFinishingScrub {
-                    // 松手且已没有待处理目标，最后一次定位成功后才允许恢复播放
+                    // 最终定位已结束，恢复播放器进度同步。
                     self.isFinishingScrub = false
+                    self.isScrubbing = false
                     self.notifyPlaybackTime(self.currentTime)
                     self.updatePlayButton()
                 }

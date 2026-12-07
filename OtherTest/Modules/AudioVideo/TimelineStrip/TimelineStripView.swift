@@ -14,18 +14,11 @@ protocol TimelineStripViewDelegate: AnyObject {
     func timelineStripView(_ stripView: TimelineStripView, didScrubTo seconds: Double)
     func timelineStripView(_ stripView: TimelineStripView, didEndScrubbingAt seconds: Double)
     func timelineStripViewDidRequestAddAsset(_ stripView: TimelineStripView)
-    func timelineStripViewDidRequestToggleSound(_ stripView: TimelineStripView)
 }
 
 final class TimelineStripView: UIView {
 
     internal weak var delegate: TimelineStripViewDelegate?
-
-    internal var isMuted = false {
-        didSet {
-            soundButton.setImage(UIImage(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill"), for: .normal)
-        }
-    }
 
     private var duration: Double = 0
 
@@ -38,21 +31,10 @@ final class TimelineStripView: UIView {
     private var thumbnailGenerators: [AVAssetImageGenerator] = []
 
     private var videoStripWidth: CGFloat = 0
-
     private let videoStripThumbnailWidth: CGFloat = 50
-
     private let videoStripItemSpacing: CGFloat = 0
-
-    private let soundButtonSize: CGFloat = 44
-
-    private let soundButtonSpacing: CGFloat = 20
-
+    private let addButtonSize: CGFloat = 44
     private let addButtonMaskPadding: CGFloat = 5
-
-    // 视频 0 秒的位置；按钮占据的空间不计入视频条的时长和宽度。
-    private var videoStripStartX: CGFloat {
-        soundButtonSize + soundButtonSpacing
-    }
 
     private var isUpdatingVideoStripScroll = false
 
@@ -70,16 +52,6 @@ final class TimelineStripView: UIView {
     private lazy var videoStripContentView: UIView = {
         let videoStripContentView = UIView()
         return videoStripContentView
-    }()
-
-    private lazy var soundButton: UIButton = {
-        let button = UIButton(type: .system)
-        button.isHidden = true
-        button.setImage(UIImage(systemName: "speaker.wave.2.fill"), for: .normal)
-        button.backgroundColor = AudioVideoAppearance.controlBackgroundColor
-        button.layer.cornerRadius = soundButtonSize / 2
-        button.addTarget(self, action: #selector(soundButtonAction), for: .touchUpInside)
-        return button
     }()
 
     private lazy var addButton: UIButton = {
@@ -175,18 +147,17 @@ final class TimelineStripView: UIView {
     }
 
     internal func updatePlaybackTime(_ seconds: Double, followsPlayback: Bool = true) {
+        guard !followsPlayback || !isScrubbing else { return }
         currentTime = seconds
         if followsPlayback {
             scrollVideoStrip(to: seconds)
         }
     }
 
-    internal func updateControls(isReady: Bool, isAddEnabled: Bool, isSoundEnabled: Bool) {
+    internal func updateControls(isReady: Bool, isAddEnabled: Bool) {
         let hidden = !isReady || videoStripWidth <= 0
         videoCursorView.isHidden = hidden
-        soundButton.isHidden = hidden
         addButton.isEnabled = isAddEnabled
-        soundButton.isEnabled = isSoundEnabled
     }
 
     // MARK: - Private
@@ -196,7 +167,6 @@ final class TimelineStripView: UIView {
         [videoStripScrollView, videoCursorView, addButton].forEach(addSubview)
         videoStripScrollView.addSubview(videoStripContentView)
         videoStripContentView.addSubview(videoStripsStackView)
-        videoStripContentView.addSubview(soundButton)
     }
 
     private func makeConstraints() {
@@ -211,22 +181,15 @@ final class TimelineStripView: UIView {
 
         videoStripsStackView.snp.makeConstraints { make in
             make.top.equalToSuperview().offset(10)
-            make.leading.equalToSuperview().offset(videoStripStartX)
+            make.leading.equalToSuperview()
             make.trailing.equalToSuperview()
             make.bottom.equalToSuperview().inset(10)
-        }
-
-        soundButton.snp.makeConstraints { make in
-            make.leading.equalToSuperview()
-            make.trailing.equalTo(videoStripsStackView.snp.leading).offset(-soundButtonSpacing)
-            make.centerY.equalTo(videoStripsStackView)
-            make.size.equalTo(soundButtonSize)
         }
 
         addButton.snp.makeConstraints { make in
             make.leading.equalToSuperview().offset(12)
             make.centerY.equalTo(videoStripsStackView)
-            make.size.equalTo(soundButtonSize)
+            make.size.equalTo(addButtonSize)
         }
 
         videoCursorView.snp.makeConstraints { make in
@@ -237,6 +200,7 @@ final class TimelineStripView: UIView {
         }
     }
 
+    // 制造单个stackView，后续放到总的stackView里面
     private func makeVideoStripStackView() -> UIStackView {
         let stack = UIStackView()
         stack.axis = .horizontal
@@ -256,10 +220,8 @@ final class TimelineStripView: UIView {
 
     private func updateAddButtonMask() {
         let bounds = videoStripScrollView.bounds
-        guard bounds.width > 0,
-              bounds.height > 0 else {
-            return
-        }
+        guard bounds.width > 0, bounds.height > 0 else { return }
+        
         let buttonFrame = addButton.convert(addButton.bounds, to: videoStripScrollView)
         let leadingBoundary = max(0, min(bounds.width, buttonFrame.minX - bounds.minX))
         let trailingBoundary = max(leadingBoundary, min(bounds.width, buttonFrame.maxX - bounds.minX))
@@ -281,13 +243,13 @@ final class TimelineStripView: UIView {
         CATransaction.commit()
     }
 
+    // 给时间轴左右各留出半屏的滚动空间，让视频的起点和终点都能对齐屏幕中央的游标
     private func updateVideoStripInsets() {
-        guard videoStripWidth > 0,
-              videoStripScrollView.bounds.width > 0 else {
+        guard videoStripWidth > 0, videoStripScrollView.bounds.width > 0 else {
             return
         }
         let halfWidth = videoStripScrollView.bounds.width / 2
-        let inset = UIEdgeInsets(top: 0, left: max(0, halfWidth - videoStripStartX), bottom: 0, right: halfWidth)
+        let inset = UIEdgeInsets(top: 0, left: halfWidth, bottom: 0, right: halfWidth)
 
         guard videoStripScrollView.contentInset != inset else { return }
         isUpdatingVideoStripScroll = true
@@ -300,15 +262,12 @@ final class TimelineStripView: UIView {
     }
 
     private func scrollVideoStrip(to seconds: Double) {
-        guard duration > 0,
-              duration.isFinite,
-              seconds.isFinite,
-              videoStripWidth > 0 else {
+        guard duration > 0, duration.isFinite, seconds.isFinite, videoStripWidth > 0 else {
             return
         }
         let ratio = max(0, min(1, seconds / duration))
 
-        let videoStripPosition = videoStripStartX + videoStripWidth * ratio
+        let videoStripPosition = videoStripWidth * ratio
         let targetOffsetX = videoStripPosition - videoStripScrollView.bounds.width / 2
         let minOffsetX = -videoStripScrollView.contentInset.left
         let maxOffsetX = max(minOffsetX, videoStripScrollView.contentSize.width - videoStripScrollView.bounds.width + videoStripScrollView.contentInset.right)
@@ -353,12 +312,11 @@ final class TimelineStripView: UIView {
     }
 
     private func videoStripTime(at scrollView: UIScrollView) -> Double {
-        guard duration > 0,
-              videoStripWidth > 0 else {
+        guard duration > 0, videoStripWidth > 0 else {
             return 0
         }
         let centerX = scrollView.contentOffset.x + scrollView.bounds.width / 2
-        let ratio = max(0, min(1, (centerX - videoStripStartX) / videoStripWidth))
+        let ratio = max(0, min(1, centerX / videoStripWidth))
         return duration * Double(ratio)
     }
 
@@ -376,11 +334,6 @@ final class TimelineStripView: UIView {
     }
 
     @objc
-    private func soundButtonAction() {
-        delegate?.timelineStripViewDidRequestToggleSound(self)
-    }
-
-    @objc
     private func videoStripSelectionButtonAction(_ gesture: UITapGestureRecognizer) {
         guard let stack = gesture.view as? UIStackView else { return }
         let wasSelected = selectedVideoStripStackView === stack
@@ -391,7 +344,6 @@ final class TimelineStripView: UIView {
 }
 
 // MARK: - UIScrollViewDelegate
-
 extension TimelineStripView: UIScrollViewDelegate {
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
@@ -402,8 +354,7 @@ extension TimelineStripView: UIScrollViewDelegate {
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
         updateAddButtonMask()
-        guard isScrubbing,
-              !isUpdatingVideoStripScroll else {
+        guard isScrubbing, !isUpdatingVideoStripScroll else {
             return
         }
         let seconds = videoStripTime(at: scrollView)
@@ -424,8 +375,6 @@ extension TimelineStripView: UIScrollViewDelegate {
 
 private final class TimelineStripItemView: UIView {
 
-    // MARK: - Properties
-
     internal lazy var imageView: UIImageView = {
         let view = UIImageView()
         view.backgroundColor = AudioVideoAppearance.controlBackgroundColor
@@ -434,27 +383,15 @@ private final class TimelineStripItemView: UIView {
         return view
     }()
 
-    // MARK: - Life Cycle
-
     override init(frame: CGRect) {
         super.init(frame: frame)
-        installUI()
-        makeConstraints()
+        addSubview(imageView)
+        imageView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
     }
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
-    }
-
-    // MARK: - Private
-
-    private func installUI() {
-        addSubview(imageView)
-    }
-
-    private func makeConstraints() {
-        imageView.snp.makeConstraints { make in
-            make.edges.equalToSuperview()
-        }
     }
 }

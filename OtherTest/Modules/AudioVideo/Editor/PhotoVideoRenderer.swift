@@ -8,16 +8,11 @@ import AVFoundation
 import CoreVideo
 import UIKit
 
-/// 在独立 actor 上编码，避免照片解码和视频写入阻塞编辑页。
 actor PhotoVideoRenderer {
-
-    // MARK: - Properties
 
     internal static let defaultDuration: Double = 3
 
-    // MARK: - Public
-
-    internal func writeVideo(from image: UIImage, to outputURL: URL, progress: @MainActor @Sendable (Double) -> Void) async throws {
+    func writeVideo(from image: UIImage, to outputURL: URL, progress: @MainActor @Sendable (Double) -> Void) async throws {
         guard image.size.width > 0, image.size.height > 0 else {
             throw PhotoVideoError.invalidImage
         }
@@ -61,8 +56,6 @@ actor PhotoVideoRenderer {
         }
     }
 
-    // MARK: - Private
-
     private func makeFrame(image: UIImage, width: Int, height: Int) throws -> CVReadOnlyPixelBuffer {
         var buffer: CVPixelBuffer?
         let attributes: [CFString: Any] = [
@@ -105,8 +98,6 @@ enum PhotoVideoError: LocalizedError {
     case invalidImage
     case encodingFailed
     case missingLivePhotoVideo
-
-    // MARK: - Properties
 
     internal var errorDescription: String? {
         switch self {

@@ -169,7 +169,7 @@ public final class AudioVideoViewController: UIViewController {
         timelineStripView.isHidden = previewView.isFullscreen
         editingControlsView.isHidden = previewView.isFullscreen
         let isIdle = editor.progress == nil
-        timelineStripView.updateControls(isReady: previewView.isReady, isAddEnabled: isIdle, isSoundEnabled: isIdle)
+        timelineStripView.updateControls(isReady: previewView.isReady, isAddEnabled: isIdle)
         saveButton.isEnabled = isIdle && editor.content != nil
         view.isUserInteractionEnabled = isIdle
         if let progress = editor.progress {
@@ -260,11 +260,6 @@ extension AudioVideoViewController: TimelineStripViewDelegate {
 
     func timelineStripViewDidRequestAddAsset(_ stripView: TimelineStripView) {
         presentVideoPicker()
-    }
-
-    func timelineStripViewDidRequestToggleSound(_ stripView: TimelineStripView) {
-        previewView.isMuted.toggle()
-        stripView.isMuted = previewView.isMuted
     }
 }
 
