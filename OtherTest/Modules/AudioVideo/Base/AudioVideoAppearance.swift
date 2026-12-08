@@ -19,4 +19,10 @@ enum AudioVideoAppearance {
     static let secondaryTextColor = UIColor(white: 0.65, alpha: 1)
 
     static let tintColor = UIColor.systemBlue
+    
+    static let sliderMaxWidth = CGFloat(350)
+    
+    static let collectionCellSize = CGSize(width: 45, height: 45)
+    static let collectionCellMinimumLineSpacing = CGFloat(16)
+    static let collectionViewSectionCommonInset = UIEdgeInsets(top: 5, left: 5, bottom: 5, right: 5)
 }

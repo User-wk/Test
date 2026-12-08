@@ -128,13 +128,14 @@ final class AudioVideoEditor {
         prepareVideo(from: asset)
     }
 
-    /// 对当前内容应用变速、静音并导出 MP4，再作为新视频写入系统相册。
+    /// 对当前内容应用变速、音量和静音并导出 MP4，再作为新视频写入系统相册。
     ///
     /// - Parameters:
     ///   - speed: 播放倍率，调用方应保证其为有限正数；2 表示输出时长缩短为一半。
+    ///   - volume: 音量比例，范围为 0...1，1 表示原始音量。
     ///   - isMuted: 为 true 时移除输出中的全部音频轨道。
     /// - Throws: 当前不可保存、相册权限不足，以及编码或相册写入过程中的错误。
-    internal func saveToPhotoLibrary(speed: Double, isMuted: Bool) async throws {
+    internal func saveToPhotoLibrary(speed: Double, volume: Float = 1, isMuted: Bool) async throws {
         guard progress == nil, let content else {
             throw VideoImportError.invalidVideo
         }
@@ -148,7 +149,7 @@ final class AudioVideoEditor {
         guard authorization == .authorized else {
             throw VideoSaveError.photoLibraryPermissionDenied
         }
-        try await exportEditedVideo(asset: content.asset, speed: speed, isMuted: isMuted, to: outputURL)
+        try await exportEditedVideo(asset: content.asset, speed: speed, volume: volume, isMuted: isMuted, to: outputURL)
         updateProgress(0.95)
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: outputURL)
@@ -454,9 +455,9 @@ final class AudioVideoEditor {
 
     //MARK: - Export
 
-    /// 以当前编辑时间线为起点，复制合成结构，在副本上应用静音和变速并导出 MP4。
+    /// 以当前编辑时间线为起点，复制合成结构，在副本上应用音量、静音和变速并导出 MP4。
     /// 此方法负责生成新的本地文件；相册写入和输出文件清理由 saveToPhotoLibrary 处理。
-    private func exportEditedVideo(asset: AVAsset, speed: Double, isMuted: Bool, to outputURL: URL) async throws {
+    private func exportEditedVideo(asset: AVAsset, speed: Double, volume: Float, isMuted: Bool, to outputURL: URL) async throws {
         let sourceDuration = try await asset.load(.duration)
         let sourceTimeRange = CMTimeRange(start: .zero, duration: sourceDuration)
 
@@ -483,6 +484,13 @@ final class AudioVideoEditor {
         let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality)!
         // 变速后时段范围已经改变，需要基于缩放后的时间线重新生成渲染指令。
         exporter.videoComposition = try await makeVideoComposition(for: composition)
+        let audioMix = AVMutableAudioMix()
+        audioMix.inputParameters = composition.tracks(withMediaType: .audio).map { track in
+            let parameters = AVMutableAudioMixInputParameters(track: track)
+            parameters.setVolume(volume, at: .zero)
+            return parameters
+        }
+        exporter.audioMix = audioMix
         
         let progressTask = Task { @MainActor [weak self] in
             for await state in exporter.states(updateInterval: 0.1) {

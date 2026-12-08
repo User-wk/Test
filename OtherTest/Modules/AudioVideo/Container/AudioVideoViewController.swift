@@ -17,6 +17,22 @@ public final class AudioVideoViewController: UIViewController {
 
     private let editor: AudioVideoEditor
 
+    private var navigationBarHeight: CGFloat = 0
+
+    private var tabContainerHeight: CGFloat {
+        // 子 VC 决定内容高度，导航栏隐藏释放的空间由 TabContainer 承接
+        let navigationBarSpace = tabContainerViewController.isEditingTool && !previewView.isFullscreen ? navigationBarHeight : 0
+        return tabContainerViewController.contentHeight + navigationBarSpace
+    }
+
+    private let previewLayoutGuide = UILayoutGuide()
+    
+    private lazy var saveButton: UIBarButtonItem = {
+        let button = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.down"), style: .plain, target: self, action: #selector(saveButtonAction))
+        button.tintColor = AudioVideoAppearance.textColor
+        return button
+    }()
+
     private lazy var previewView: VideoPreviewView = {
         let view = VideoPreviewView()
         view.delegate = self
@@ -29,26 +45,16 @@ public final class AudioVideoViewController: UIViewController {
         return view
     }()
 
-    private lazy var editingControlsView: UIView = {
+    private lazy var tabContainerView: UIView = {
         let view = UIView()
         view.backgroundColor = AudioVideoAppearance.backgroundColor
         return view
     }()
 
-    private lazy var saveButton: UIBarButtonItem = {
-        let button = UIBarButtonItem(image: UIImage(systemName: "square.and.arrow.down"), style: .plain, target: self, action: #selector(saveButtonAction))
-        button.tintColor = AudioVideoAppearance.textColor
-        return button
-    }()
-
-    private lazy var speedSlider: UISlider = {
-        let slider = UISlider()
-        slider.minimumValue = 1
-        slider.maximumValue = 10
-        slider.minimumTrackTintColor = AudioVideoAppearance.tintColor
-        slider.maximumTrackTintColor = .gray
-        slider.addTarget(self, action: #selector(sliderEndAction(_:)), for: [.touchUpInside, .touchUpOutside, .touchCancel])
-        return slider
+    private lazy var tabContainerViewController: TabContainerViewController = {
+        let controller = TabContainerViewController()
+        controller.delegate = self
+        return controller
     }()
 
     private let saveProgressView = CircularProgressView()
@@ -64,8 +70,6 @@ public final class AudioVideoViewController: UIViewController {
     public required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
-
-    // MARK: - Overrides
 
     public override var preferredStatusBarStyle: UIStatusBarStyle {
         .lightContent
@@ -83,7 +87,7 @@ public final class AudioVideoViewController: UIViewController {
 
     public override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
-        disableNavigationBackGestures()
+        updateNavigationBar(animated: false)
     }
 
     public override func viewDidAppear(_ animated: Bool) {
@@ -106,7 +110,8 @@ public final class AudioVideoViewController: UIViewController {
     }
 
     // MARK: - Private
-
+    
+    // 左滑退出不可用
     private func disableNavigationBackGestures() {
         if navigationBackGestureStates.isEmpty {
             let recognizers = [navigationController?.interactivePopGestureRecognizer, navigationController?.interactiveContentPopGestureRecognizer].compactMap { $0 }
@@ -123,54 +128,85 @@ public final class AudioVideoViewController: UIViewController {
         navigationController?.navigationBar.titleTextAttributes = [.foregroundColor: AudioVideoAppearance.textColor]
         navigationItem.largeTitleDisplayMode = .never
         navigationItem.rightBarButtonItem = saveButton
-        [previewView, timelineStripView, editingControlsView, saveProgressView].forEach(view.addSubview)
-        editingControlsView.addSubview(speedSlider)
-        updateEditingControls()
+        view.addLayoutGuide(previewLayoutGuide)
+        
+        view.addSubview(previewView)
+        view.addSubview(timelineStripView)
+        view.addSubview(tabContainerView)
+        view.addSubview(saveProgressView)
+        tabContainerView.addSubview(tabContainerViewController.view)
+        updateEditingState()
     }
 
     private func makeConstraints() {
         saveProgressView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
+        // 普通预览区从安全区顶部开始，使用时间轴和 TabContainer 上方的剩余空间。
+        previewLayoutGuide.snp.makeConstraints { make in
+            make.top.leading.trailing.equalTo(view.safeAreaLayoutGuide)
+        }
         updatePreviewConstraints()
+        
         timelineStripView.snp.makeConstraints { make in
-            make.top.equalTo(previewView.snp.bottom)
+            make.top.equalTo(previewLayoutGuide.snp.bottom)
             make.leading.trailing.equalTo(view.safeAreaLayoutGuide)
             make.height.equalTo(78)
         }
-        speedSlider.snp.makeConstraints { make in
-            make.center.equalToSuperview()
-            make.width.equalTo(300).priority(.high)
-            make.leading.greaterThanOrEqualToSuperview().offset(20)
-            make.trailing.lessThanOrEqualToSuperview().inset(20)
-            make.height.equalTo(44)
+        
+        // TabContainer 位于安全区底部，包含子 VC 的内容高度和导航栏隐藏释放的空间。
+        tabContainerView.snp.makeConstraints { make in
+            make.top.equalTo(timelineStripView.snp.bottom)
+            make.leading.trailing.bottom.equalTo(view.safeAreaLayoutGuide)
+            make.height.equalTo(tabContainerHeight)
+        }
+        
+        tabContainerViewController.view.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
         }
     }
 
     private func updatePreviewConstraints() {
         previewView.snp.remakeConstraints { make in
             if previewView.isFullscreen {
+                // 全屏只改变预览视图，时间轴和 TabContainer 的约束保持不变。
                 make.edges.equalToSuperview()
             } else {
-                make.top.leading.trailing.equalTo(view.safeAreaLayoutGuide)
-            }
-        }
-        editingControlsView.snp.remakeConstraints { make in
-            make.top.equalTo(timelineStripView.snp.bottom)
-            make.leading.trailing.equalTo(view.safeAreaLayoutGuide)
-            make.height.equalTo(180)
-            if !previewView.isFullscreen {
-                make.bottom.equalTo(view.safeAreaLayoutGuide)
+                make.edges.equalTo(previewLayoutGuide)
             }
         }
     }
 
-    private func updateEditingControls() {
-        timelineStripView.isHidden = previewView.isFullscreen
-        editingControlsView.isHidden = previewView.isFullscreen
+    private func updateTabContainerHeight(animated: Bool = false) {
+        tabContainerView.snp.updateConstraints { make in
+            make.height.equalTo(tabContainerHeight)
+        }
+        if animated {
+            UIView.animate(withDuration: 0.25) {
+                self.view.layoutIfNeeded()
+            }
+        } else {
+            view.layoutIfNeeded()
+        }
+    }
+
+    private func updateNavigationBar(animated: Bool) {
+        if let navigationController, !navigationController.isNavigationBarHidden {
+            navigationBarHeight = navigationController.navigationBar.bounds.height
+        }
+        let isNavigationBarHidden = previewView.isFullscreen || tabContainerViewController.isEditingTool
+        if navigationController?.isNavigationBarHidden != isNavigationBarHidden {
+            navigationController?.setNavigationBarHidden(isNavigationBarHidden, animated: animated)
+        }
+    }
+
+    private func updateTimelineControls() {
+        timelineStripView.updateControls(isReady: previewView.isReady, isAddEnabled: editor.progress == nil)
+    }
+
+    private func updateEditingState() {
         let isIdle = editor.progress == nil
-        timelineStripView.updateControls(isReady: previewView.isReady, isAddEnabled: isIdle)
-        saveButton.isEnabled = isIdle && editor.content != nil
+        updateTimelineControls()
         view.isUserInteractionEnabled = isIdle
         if let progress = editor.progress {
             saveProgressView.show(progress: progress)
@@ -203,22 +239,41 @@ public final class AudioVideoViewController: UIViewController {
 
     @objc
     private func saveButtonAction() {
-        let speed = Double(speedSlider.value)
+        let settings = tabContainerViewController.settings
+        let speed = Double(settings.speed)
+        let volume = settings.volume
         let isMuted = previewView.isMuted
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                try await self.editor.saveToPhotoLibrary(speed: speed, isMuted: isMuted)
+                try await self.editor.saveToPhotoLibrary(speed: speed, volume: volume, isMuted: isMuted)
                 VideoAlert.showAlert(title: "保存成功", message: "编辑后的视频已保存到相册，原视频不会被修改。")
             } catch {
                 VideoAlert.showAlert(title: "保存失败", message: error.localizedDescription)
             }
         }
     }
+}
 
-    @objc
-    private func sliderEndAction(_ sender: UISlider) {
-        previewView.playbackRate = sender.value
+// MARK: - TabContainerViewControllerDelegate
+extension AudioVideoViewController: TabContainerViewControllerDelegate {
+
+    func tabContainerViewControllerDidBeginAdjusting(_ controller: TabContainerViewController) {
+        previewView.pausePlayback()
+    }
+
+    func menuNeedUpdateContentHeight(_ menu: TabContainerViewController) {
+        updateTabContainerHeight(animated: true)
+    }
+
+    func tabContainerViewController(_ controller: TabContainerViewController, didPreview settings: AudioVideoEditingSettings) {
+        previewView.volume = settings.volume
+        previewView.playbackRate = settings.speed
+    }
+
+    func tabContainerViewControllerDidChangeEditingState(_ controller: TabContainerViewController) {
+        view.layoutIfNeeded()
+        updateNavigationBar(animated: true)
     }
 }
 
@@ -230,16 +285,16 @@ extension AudioVideoViewController: VideoPreviewViewDelegate {
     }
 
     func videoPreviewView(_ previewView: VideoPreviewView, didChangeReadiness isReady: Bool) {
-        updateEditingControls()
+        updateTimelineControls()
     }
 
     func videoPreviewView(_ previewView: VideoPreviewView, didChangeFullscreen isFullscreen: Bool) {
-        navigationController?.setNavigationBarHidden(isFullscreen, animated: true)
+        view.layoutIfNeeded()
         updatePreviewConstraints()
-        updateEditingControls()
-        UIView.animate(withDuration: 0.25) {
-            self.view.layoutIfNeeded()
-        }
+        timelineStripView.isHidden = isFullscreen
+        tabContainerView.isHidden = isFullscreen
+        updateTabContainerHeight(animated: true)
+        updateNavigationBar(animated: true)
     }
 }
 
@@ -267,14 +322,14 @@ extension AudioVideoViewController: TimelineStripViewDelegate {
 extension AudioVideoViewController: AudioVideoEditorDelegate {
 
     func audioVideoEditorDidChangeState(_ editor: AudioVideoEditor) {
-        updateEditingControls()
+        updateEditingState()
     }
 
     func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
         previewView.setContent(content)
         timelineStripView.append(asset: asset, duration: duration, totalDuration: content.duration)
         timelineStripView.updatePlaybackTime(previewView.currentTime)
-        updateEditingControls()
+        updateTimelineControls()
     }
 
     func audioVideoEditor(_ editor: AudioVideoEditor, didFailImport error: Error) {

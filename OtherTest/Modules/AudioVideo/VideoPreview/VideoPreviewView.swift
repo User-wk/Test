@@ -68,11 +68,18 @@ final class VideoPreviewView: UIView {
         set { player.isMuted = newValue }
     }
 
+    internal var volume: Float {
+        get { player.volume }
+        set { player.volume = newValue }
+    }
+
     internal var playbackRate: Float {
         get { player.defaultRate }
         set {
             player.defaultRate = newValue
-            player.rate = newValue
+            if player.rate != 0 {
+                player.rate = newValue
+            }
             updatePlayButton()
         }
     }
@@ -234,6 +241,11 @@ final class VideoPreviewView: UIView {
         notifyPlaybackTime(currentTime)
     }
     
+    internal func pausePlayback() {
+        player.pause()
+        updatePlayButton()
+    }
+
     internal func stopPlayback() {
         // invalidate 后不能再次启用这个刷新器，置空以便下次重新创建
         playbackDisplayLink?.invalidate()
@@ -444,13 +456,31 @@ final class VideoPreviewView: UIView {
 
     @objc
     private func playPauseButtonAction() {
-        guard player.currentItem != nil else { return }
+        guard let currentItem = player.currentItem else { return }
         if player.timeControlStatus == .playing {
             player.pause()
+            updatePlayButton()
         } else {
-            player.play()
+            let currentTime = player.currentTime()
+            let duration = currentItem.duration
+            let isAtEnd: Bool
+            if(duration.isNumeric) {
+                let tolerance = CMTime(seconds: 0.05, preferredTimescale: duration.timescale)
+                isAtEnd = CMTimeCompare(CMTimeAdd(currentTime, tolerance), duration) >= 0
+            } else {
+                isAtEnd = false
+            }
+            if(isAtEnd) {
+                player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
+                    guard finished, let self  else { return }
+                    self.player.play()
+                    self.updatePlayButton()
+                }
+            } else {
+                player.play()
+                self.updatePlayButton()
+            }
         }
-        updatePlayButton()
     }
 
     @objc
