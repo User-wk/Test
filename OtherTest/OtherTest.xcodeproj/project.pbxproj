@@ -14,6 +14,9 @@
 		862AFCFA17B59546A73B5095 /* TestUI.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = CC9E7E05918699ACA35B317F /* TestUI.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		8AD20EFC765BC1D7D39AC849 /* LifeCycle.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 41F7C1CC17EC72887908489A /* LifeCycle.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 		A7658EB1A25FA1729D958825 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = DD277A6598D1B1572B92D4FA /* LaunchScreen.storyboard */; };
+		CE92FC0630C807C100D26546 /* thumbnail_background_03.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CE92FC0530C807C100D26546 /* thumbnail_background_03.jpg */; };
+		CE92FC0730C807C100D26546 /* thumbnail_background_01.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CE92FC0330C807C100D26546 /* thumbnail_background_01.jpg */; };
+		CE92FC0830C807C100D26546 /* thumbnail_background_02.jpg in Resources */ = {isa = PBXBuildFile; fileRef = CE92FC0430C807C100D26546 /* thumbnail_background_02.jpg */; };
 		CE9B902030BEC4770077EA91 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = CE9B900530BEC4770077EA91 /* Assets.xcassets */; };
 		CE9B914330BEF08E0077EA91 /* AudioVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = E162DBB2DE9B4C3F6074E965 /* AudioVideo.framework */; };
 		CE9B914830BFBED20077EA91 /* Home.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE9B914730BFBED20077EA91 /* Home.framework */; };
@@ -44,6 +47,9 @@
 		9860CE307F188F00720DBD13 /* Pods-MainApp.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-MainApp.release.xcconfig"; path = "Target Support Files/Pods-MainApp/Pods-MainApp.release.xcconfig"; sourceTree = "<group>"; };
 		B877D2EE02ED6DE1C08A99AD /* Entry.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Entry.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		CC9E7E05918699ACA35B317F /* TestUI.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = TestUI.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		CE92FC0330C807C100D26546 /* thumbnail_background_01.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = thumbnail_background_01.jpg; sourceTree = "<group>"; };
+		CE92FC0430C807C100D26546 /* thumbnail_background_02.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = thumbnail_background_02.jpg; sourceTree = "<group>"; };
+		CE92FC0530C807C100D26546 /* thumbnail_background_03.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = thumbnail_background_03.jpg; sourceTree = "<group>"; };
 		CE9B900530BEC4770077EA91 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		CE9B900730BEC4770077EA91 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		CE9B914730BFBED20077EA91 /* Home.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; path = Home.framework; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -79,6 +85,7 @@
 		B97AFCDAA4AEB9BAA4147994 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				CE92FBFC30C805AD00D26546 /* Canvas */,
 				CE9B900530BEC4770077EA91 /* Assets.xcassets */,
 				DD277A6598D1B1572B92D4FA /* LaunchScreen.storyboard */,
 			);
@@ -92,6 +99,16 @@
 				9860CE307F188F00720DBD13 /* Pods-MainApp.release.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		CE92FBFC30C805AD00D26546 /* Canvas */ = {
+			isa = PBXGroup;
+			children = (
+				CE92FC0330C807C100D26546 /* thumbnail_background_01.jpg */,
+				CE92FC0430C807C100D26546 /* thumbnail_background_02.jpg */,
+				CE92FC0530C807C100D26546 /* thumbnail_background_03.jpg */,
+			);
+			path = Canvas;
 			sourceTree = "<group>";
 		};
 		CE9B903030BED3BB0077EA91 /* MainApp */ = {
@@ -198,6 +215,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				CE9B902030BEC4770077EA91 /* Assets.xcassets in Resources */,
+				CE92FC0630C807C100D26546 /* thumbnail_background_03.jpg in Resources */,
+				CE92FC0730C807C100D26546 /* thumbnail_background_01.jpg in Resources */,
+				CE92FC0830C807C100D26546 /* thumbnail_background_02.jpg in Resources */,
 				A7658EB1A25FA1729D958825 /* LaunchScreen.storyboard in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -279,7 +299,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -319,7 +339,7 @@
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.books";
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreen;
-				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = UIInterfaceOrientationPortrait;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",

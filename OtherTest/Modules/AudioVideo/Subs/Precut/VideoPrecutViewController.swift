@@ -223,7 +223,7 @@ final class VideoPrecutViewController: SubContainerViewController {
 
     private func preview(_ settings: AudioVideoEditingSettings) {
         self.settings = settings
-        delegate?.subContainerViewController(self, didPreview: settings)
+        delegate?.subContainerViewController(self, didSetting: settings)
     }
 
     private func updateSliderMinimumImage() {

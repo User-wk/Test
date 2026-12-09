@@ -19,7 +19,11 @@
 		A6899BE507650BD99CF1F5B2 /* TestUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = CE9B911930BEEBAD0077EA91 /* TestUI.framework */; };
 		AB8A212D4E7D4C5A914C0010 /* VideoPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB8A212D4E7D4C5A914C0011 /* VideoPreviewView.swift */; };
 		AB8A212D4E7D4C5A914C0020 /* AudioVideoEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB8A212D4E7D4C5A914C0021 /* AudioVideoEditor.swift */; };
+		B3F08C1130C8000000000001 /* VideoGradientCollectionViewCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F08C1130C8000000000002 /* VideoGradientCollectionViewCell.swift */; };
+		B6D1A8F23C00100000000001 /* VideoCanvasBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D1A8F23C00100000000002 /* VideoCanvasBackground.swift */; };
 		BAD19A164942B60ABDFBAF3D /* Pods_LifeCycle.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 980959C3261EAC0B3AE7409A /* Pods_LifeCycle.framework */; };
+		BC628F42129845A9810D3301 /* TabMenuNameView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC628F42129845A9810D3303 /* TabMenuNameView.swift */; };
+		BC628F42129845A9810D3311 /* TabMenuNameCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC628F42129845A9810D3313 /* TabMenuNameCell.swift */; };
 		C42D790E8B4046458EA10010 /* AudioVideoAppearance.swift in Sources */ = {isa = PBXBuildFile; fileRef = C42D790E8B4046458EA10011 /* AudioVideoAppearance.swift */; };
 		C42D790E8B4046458EA10020 /* CircularProgressView.swift in Sources */ = {isa = PBXBuildFile; fileRef = C42D790E8B4046458EA10021 /* CircularProgressView.swift */; };
 		C788E994FF09B7406D3B4CCD /* SubContainerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F3397D70AAE8267A8B63B92 /* SubContainerViewController.swift */; };
@@ -27,6 +31,9 @@
 		CE45993130C1917000253AE4 /* PlaybackProgressSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE45993030C1916100253AE4 /* PlaybackProgressSlider.swift */; };
 		CE92FBEE30C6978A00D26546 /* VideoPrecutViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE92FBED30C6978400D26546 /* VideoPrecutViewController.swift */; };
 		CE92FBF330C6B27800D26546 /* AudioVideoItemCell.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE92FBF230C6B26F00D26546 /* AudioVideoItemCell.swift */; };
+		CE92FBF530C7B5C900D26546 /* AudioVideoEditingSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE92FBF430C7B5C800D26546 /* AudioVideoEditingSettings.swift */; };
+		CE92FBF730C7D17400D26546 /* VideoCanvasInstruction.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE92FBF630C7D17300D26546 /* VideoCanvasInstruction.swift */; };
+		CE92FBF930C7D37000D26546 /* VideoCanvasCompositor.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE92FBF830C7D37000D26546 /* VideoCanvasCompositor.swift */; };
 		CE9B910030BEEB280077EA91 /* AssetPickerViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90F930BEEB280077EA91 /* AssetPickerViewController.swift */; };
 		CE9B910130BEEB280077EA91 /* AssetPreviewViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90FA30BEEB280077EA91 /* AssetPreviewViewController.swift */; };
 		CE9B910330BEEB280077EA91 /* AudioVideoViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE9B90FC30BEEB280077EA91 /* AudioVideoViewController.swift */; };
@@ -83,7 +90,11 @@
 		A9AF695F181663AEDF8535AF /* Pods_Home.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Home.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		AB8A212D4E7D4C5A914C0011 /* VideoPreviewView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPreviewView.swift; sourceTree = "<group>"; };
 		AB8A212D4E7D4C5A914C0021 /* AudioVideoEditor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioVideoEditor.swift; sourceTree = "<group>"; };
+		B3F08C1130C8000000000002 /* VideoGradientCollectionViewCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoGradientCollectionViewCell.swift; sourceTree = "<group>"; };
 		B66A656445E5E4D59AC12324 /* TabContainerViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TabContainerViewController.swift; sourceTree = "<group>"; };
+		B6D1A8F23C00100000000002 /* VideoCanvasBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCanvasBackground.swift; sourceTree = "<group>"; };
+		BC628F42129845A9810D3303 /* TabMenuNameView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabMenuNameView.swift; sourceTree = "<group>"; };
+		BC628F42129845A9810D3313 /* TabMenuNameCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TabMenuNameCell.swift; sourceTree = "<group>"; };
 		BDB26DA298EB622EFE00DF8A /* Pods-AudioVideo.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-AudioVideo.debug.xcconfig"; path = "Target Support Files/Pods-AudioVideo/Pods-AudioVideo.debug.xcconfig"; sourceTree = "<group>"; };
 		C393F31128AC3F5BAC4AED47 /* MiddleLeftAlignFlowLayout.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MiddleLeftAlignFlowLayout.swift; sourceTree = "<group>"; };
 		C42D790E8B4046458EA10011 /* AudioVideoAppearance.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioVideoAppearance.swift; sourceTree = "<group>"; };
@@ -92,6 +103,9 @@
 		CE45993030C1916100253AE4 /* PlaybackProgressSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackProgressSlider.swift; sourceTree = "<group>"; };
 		CE92FBED30C6978400D26546 /* VideoPrecutViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoPrecutViewController.swift; sourceTree = "<group>"; };
 		CE92FBF230C6B26F00D26546 /* AudioVideoItemCell.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioVideoItemCell.swift; sourceTree = "<group>"; };
+		CE92FBF430C7B5C800D26546 /* AudioVideoEditingSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AudioVideoEditingSettings.swift; sourceTree = "<group>"; };
+		CE92FBF630C7D17300D26546 /* VideoCanvasInstruction.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCanvasInstruction.swift; sourceTree = "<group>"; };
+		CE92FBF830C7D37000D26546 /* VideoCanvasCompositor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoCanvasCompositor.swift; sourceTree = "<group>"; };
 		CE9B907230BEE2520077EA91 /* HomeViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewController.swift; sourceTree = "<group>"; };
 		CE9B907B30BEE2520077EA91 /* ColorPickerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPickerView.swift; sourceTree = "<group>"; };
 		CE9B907C30BEE2520077EA91 /* ColorPickerViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ColorPickerViewController.swift; sourceTree = "<group>"; };
@@ -163,6 +177,7 @@
 			isa = PBXGroup;
 			children = (
 				3FF28EA112FA328FC6E25BE2 /* VideoCanvasViewController.swift */,
+				B3F08C1130C8000000000002 /* VideoGradientCollectionViewCell.swift */,
 			);
 			path = Canvas;
 			sourceTree = "<group>";
@@ -213,8 +228,9 @@
 		AB8A212D4E7D4C5A914C0022 /* Editor */ = {
 			isa = PBXGroup;
 			children = (
+				CE92FBFB30C7F7E200D26546 /* Canvas */,
+				CE92FBFA30C7F7C900D26546 /* Common */,
 				AB8A212D4E7D4C5A914C0021 /* AudioVideoEditor.swift */,
-				CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */,
 			);
 			path = Editor;
 			sourceTree = "<group>";
@@ -222,9 +238,11 @@
 		C42D790E8B4046458EA10012 /* Base */ = {
 			isa = PBXGroup;
 			children = (
+				BC628F42129845A9810D3303 /* TabMenuNameView.swift */,
+				BC628F42129845A9810D3313 /* TabMenuNameCell.swift */,
 				1B7A1C6E461E4B0AA78D8620 /* VideoSlider.swift */,
-				CE92FBF230C6B26F00D26546 /* AudioVideoItemCell.swift */,
 				CE0D528C30C2ACE50068D5DB /* VideoAlert.swift */,
+				CE92FBF230C6B26F00D26546 /* AudioVideoItemCell.swift */,
 				C42D790E8B4046458EA10011 /* AudioVideoAppearance.swift */,
 				CE45993030C1916100253AE4 /* PlaybackProgressSlider.swift */,
 				C42D790E8B4046458EA10021 /* CircularProgressView.swift */,
@@ -248,6 +266,25 @@
 				16A07937C43FA155FAAAB3C5 /* Canvas */,
 			);
 			path = Subs;
+			sourceTree = "<group>";
+		};
+		CE92FBFA30C7F7C900D26546 /* Common */ = {
+			isa = PBXGroup;
+			children = (
+				CE92FBF430C7B5C800D26546 /* AudioVideoEditingSettings.swift */,
+				CE9B90FD30BEEB280077EA91 /* PhotoVideoRenderer.swift */,
+			);
+			path = Common;
+			sourceTree = "<group>";
+		};
+		CE92FBFB30C7F7E200D26546 /* Canvas */ = {
+			isa = PBXGroup;
+			children = (
+				B6D1A8F23C00100000000002 /* VideoCanvasBackground.swift */,
+				CE92FBF830C7D37000D26546 /* VideoCanvasCompositor.swift */,
+				CE92FBF630C7D17300D26546 /* VideoCanvasInstruction.swift */,
+			);
+			path = Canvas;
 			sourceTree = "<group>";
 		};
 		CE9B905730BEE0BF0077EA91 = {
@@ -669,24 +706,31 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				BC628F42129845A9810D3301 /* TabMenuNameView.swift in Sources */,
+				BC628F42129845A9810D3311 /* TabMenuNameCell.swift in Sources */,
 				1B7A1C6E461E4B0AA78D8621 /* VideoSlider.swift in Sources */,
 				C42D790E8B4046458EA10010 /* AudioVideoAppearance.swift in Sources */,
+				CE92FBF530C7B5C900D26546 /* AudioVideoEditingSettings.swift in Sources */,
 				C42D790E8B4046458EA10020 /* CircularProgressView.swift in Sources */,
 				CE0D528D30C2ACEE0068D5DB /* VideoAlert.swift in Sources */,
 				A67D6E4532AA4C05B71D2230 /* TimelineStripView.swift in Sources */,
 				CE9B910030BEEB280077EA91 /* AssetPickerViewController.swift in Sources */,
 				CE9B910130BEEB280077EA91 /* AssetPreviewViewController.swift in Sources */,
+				CE92FBF930C7D37000D26546 /* VideoCanvasCompositor.swift in Sources */,
+				B6D1A8F23C00100000000001 /* VideoCanvasBackground.swift in Sources */,
 				CE92FBEE30C6978A00D26546 /* VideoPrecutViewController.swift in Sources */,
 				CEB7AF6130C10A3200FD3F47 /* AssetPickerCell.swift in Sources */,
 				CE9B910330BEEB280077EA91 /* AudioVideoViewController.swift in Sources */,
 				AB8A212D4E7D4C5A914C0010 /* VideoPreviewView.swift in Sources */,
 				AB8A212D4E7D4C5A914C0020 /* AudioVideoEditor.swift in Sources */,
 				CE45993130C1917000253AE4 /* PlaybackProgressSlider.swift in Sources */,
+				CE92FBF730C7D17400D26546 /* VideoCanvasInstruction.swift in Sources */,
 				CE9B910430BEEB280077EA91 /* PhotoVideoRenderer.swift in Sources */,
 				D6E93F5CF2F15D3B0B3A045F /* Target_AudioVideo.swift in Sources */,
 				510AED968A54F0778A8E777C /* TabContainerViewController.swift in Sources */,
 				CE92FBF330C6B27800D26546 /* AudioVideoItemCell.swift in Sources */,
 				6808F459F3D33321312ED77D /* VideoCanvasViewController.swift in Sources */,
+				B3F08C1130C8000000000001 /* VideoGradientCollectionViewCell.swift in Sources */,
 				C788E994FF09B7406D3B4CCD /* SubContainerViewController.swift in Sources */,
 				54395C1F9EFB396D5EA0D4CD /* MiddleLeftAlignFlowLayout.swift in Sources */,
 			);

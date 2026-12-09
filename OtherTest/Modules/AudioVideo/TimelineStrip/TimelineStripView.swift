@@ -40,6 +40,8 @@ final class TimelineStripView: UIView {
 
     private weak var selectedVideoStripStackView: UIStackView?
 
+    private lazy var videoStripViewportView = UIView()
+
     private lazy var videoStripScrollView: UIScrollView = {
         let scrollView = UIScrollView()
         scrollView.showsHorizontalScrollIndicator = false
@@ -164,12 +166,16 @@ final class TimelineStripView: UIView {
 
     private func installUI() {
         backgroundColor = AudioVideoAppearance.backgroundColor
-        [videoStripScrollView, videoCursorView, addButton].forEach(addSubview)
+        [videoStripViewportView, videoCursorView, addButton].forEach(addSubview)
+        videoStripViewportView.addSubview(videoStripScrollView)
         videoStripScrollView.addSubview(videoStripContentView)
         videoStripContentView.addSubview(videoStripsStackView)
     }
 
     private func makeConstraints() {
+        videoStripViewportView.snp.makeConstraints { make in
+            make.edges.equalToSuperview()
+        }
         videoStripScrollView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
@@ -219,10 +225,10 @@ final class TimelineStripView: UIView {
     }
 
     private func updateAddButtonMask() {
-        let bounds = videoStripScrollView.bounds
+        let bounds = videoStripViewportView.bounds
         guard bounds.width > 0, bounds.height > 0 else { return }
         
-        let buttonFrame = addButton.convert(addButton.bounds, to: videoStripScrollView)
+        let buttonFrame = addButton.convert(addButton.bounds, to: videoStripViewportView)
         let leadingBoundary = max(0, min(bounds.width, buttonFrame.minX - bounds.minX))
         let trailingBoundary = max(leadingBoundary, min(bounds.width, buttonFrame.maxX - bounds.minX))
         let fadeInEnd = min(leadingBoundary + addButtonMaskPadding, trailingBoundary)
@@ -239,7 +245,7 @@ final class TimelineStripView: UIView {
             NSNumber(value: Double(fadeOutEnd / bounds.width)),
             1
         ]
-        videoStripScrollView.layer.mask = addButtonMaskLayer
+        videoStripViewportView.layer.mask = addButtonMaskLayer
         CATransaction.commit()
     }
 
@@ -353,7 +359,6 @@ extension TimelineStripView: UIScrollViewDelegate {
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-        updateAddButtonMask()
         guard isScrubbing, !isUpdatingVideoStripScroll else {
             return
         }

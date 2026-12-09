@@ -43,6 +43,8 @@ protocol VideoPreviewViewDelegate: AnyObject {
     func videoPreviewView(_ previewView: VideoPreviewView, didChangeReadiness isReady: Bool)
     /// 通知外部切换全屏状态，由外部调整预览视图的展示方式。
     func videoPreviewView(_ previewView: VideoPreviewView, didChangeFullscreen isFullscreen: Bool)
+    /// 识别到缩放手势，外部处理
+    func videoPreviewView(_ previewView: VideoPreviewView, didScaleBy factor: CGFloat)
 }
 
 final class VideoPreviewView: UIView {
@@ -51,18 +53,24 @@ final class VideoPreviewView: UIView {
 
     internal private(set) var isReady = false {
         didSet {
+            canvasPinchGesture.isEnabled = isScalingEnabled && isReady
             delegate?.videoPreviewView(self, didChangeReadiness: isReady)
         }
     }
 
+    internal var isScalingEnabled = false {
+        didSet {
+            canvasPinchGesture.isEnabled = isScalingEnabled && isReady
+        }
+    }
+
     internal private(set) var isFullscreen = false
-
     internal private(set) var duration: Double = 0
-
+    
     internal var currentTime: Double {
         player.currentTime().seconds
     }
-
+    
     internal var isMuted: Bool {
         get { player.isMuted }
         set { player.isMuted = newValue }
@@ -84,29 +92,30 @@ final class VideoPreviewView: UIView {
         }
     }
 
-    /// 保存周期时间观察者的标识，销毁时用它移除观察。
-    private var timeObserver: Any?
-
     /// 持有当前播放项的状态观察；置空时解除旧播放项的观察。
     private var playerItemStatusObservation: NSKeyValueObservation?
-
+    /// 独立监听播放状态，确保播放结束后仍能刷新按钮。
+    private var playerTimeControlStatusObservation: NSKeyValueObservation?
     /// 按屏幕刷新节奏同步播放进度，可根据播放状态暂停回调。
     private var playbackDisplayLink: CADisplayLink?
-
+    /// 同一屏幕刷新周期内只处理最后一次拖动位置。
+    private var pendingScrubTime: Double?
     /// 从开始拖动到惯性滚动结束、最终定位完成前，屏蔽播放器进度同步。
     private var isScrubbing = false
-
     /// 用户已经结束拖动，正在等待最终定位完成。
     private var isFinishingScrub = false
-
     /// 保存最新的待定位时间；连续拖动时，新位置覆盖尚未执行的旧位置。
     private var pendingSeekTime: CMTime?
-
     /// 标记当前是否有定位请求正在执行，让拖动定位按顺序进行。
     private var isSeekInProgress = false
-
     /// 标识当前一轮拖动，取消时更换标识，使旧定位回调失效。
     private var seekGeneration = UUID()
+
+    private lazy var canvasPinchGesture: UIPinchGestureRecognizer = {
+        let gesture = UIPinchGestureRecognizer(target: self, action: #selector(canvasPinchAction(_:)))
+        gesture.isEnabled = false
+        return gesture
+    }()
     
     private lazy var player: AVPlayer = {
         let player = AVPlayer()
@@ -119,6 +128,8 @@ final class VideoPreviewView: UIView {
         playerContainerView.backgroundColor = UIColor.gray
         playerContainerView.playerLayer.player = player
         playerContainerView.playerLayer.videoGravity = .resizeAspect
+        
+        playerContainerView.addGestureRecognizer(canvasPinchGesture)
         return playerContainerView
     }()
 
@@ -131,7 +142,6 @@ final class VideoPreviewView: UIView {
     private lazy var playPauseButton: UIButton = {
         let button = UIButton(type: .system)
         button.setImage(UIImage(systemName: "pause.fill"), for: .normal)
-        button.setPreferredSymbolConfiguration(UIImage.SymbolConfiguration(pointSize: 21, weight: .regular), forImageIn: .normal)
         button.tintColor = AudioVideoAppearance.textColor
         button.addTarget(self, action: #selector(playPauseButtonAction), for: .touchUpInside)
         return button
@@ -167,14 +177,7 @@ final class VideoPreviewView: UIView {
         super.init(frame: frame)
         installUI()
         makeConstraints()
-        
-        // 每隔约 0.1 秒接收播放时间回调，在主队列同步进度和代理状态。
-        // 使用弱引用，避免播放器持有的回调反过来持有预览视图。
-        timeObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main) { [weak self] _ in
-            guard let self else { return }
-            // 读取当前时间，避免最终定位后收到已排队回调携带的旧时间。
-            self.notifyPlaybackTime(self.currentTime)
-        }
+        observePlaybackState()
         
         updatePlayButton()
         updateProgress(at: 0)
@@ -185,18 +188,14 @@ final class VideoPreviewView: UIView {
     }
 
     deinit {
-        // 停止屏幕刷新回调，并移除注册到播放器上的周期时间观察者。
+        // 停止屏幕刷新回调。
         playbackDisplayLink?.invalidate()
-        if let timeObserver {
-            player.removeTimeObserver(timeObserver)
-        }
     }
 
     // MARK: - Play
 
     /// 替换预览内容，并尝试保留替换前的播放位置。
     internal func setContent(_ content: AudioVideoContent) {
-        // 在替换播放项之前记录时间，供新播放项恢复位置使用。
         let previousTime = player.currentTime()
         
         // 结束旧内容的拖动、暂停播放，并解除旧播放项的状态观察。
@@ -208,10 +207,8 @@ final class VideoPreviewView: UIView {
         isReady = false
         let item = AVPlayerItem(asset: content.asset)
         item.videoComposition = content.videoComposition
-        // 安装新播放项，并开始观察它是否已准备好播放
         player.replaceCurrentItem(with: item)
         observeVideoReadiness(of: item)
-        // 只有数值型时间才能用于定位；两侧容差为零，要求定位到指定时间。
         if previousTime.isNumeric {
             player.seek(to: previousTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
                 guard let self else { return }
@@ -224,21 +221,35 @@ final class VideoPreviewView: UIView {
         notifyPlaybackTime(currentTime)
     }
 
-    /// 启用播放进度刷新；此方法本身不调用 play() 开始播放。
+    /// 仅更新画面渲染规则，保留当前播放项、时间和播放状态。
+    internal func updateVideoComposition(_ videoComposition: AVVideoComposition) {
+        guard let item = player.currentItem else { return }
+        item.videoComposition = videoComposition
+    }
+
     internal func startPlaybackUpdates() {
-        configureAudioSession()
         guard playbackDisplayLink == nil else { return }
+        configureAudioSession()
         // 刷新器通过中间对象调用闭包，闭包弱引用预览视图。
         let target = PlaybackDisplayLinkTarget { [weak self] in
             guard let self else { return }
-            self.notifyPlaybackTime(self.currentTime)
+            self.updatePlaybackFrame()
         }
         let displayLink = CADisplayLink(target: target, selector: #selector(PlaybackDisplayLinkTarget.tick))
+        let maximumFrameRate = Float(window?.windowScene?.screen.maximumFramesPerSecond ?? 60)
+        displayLink.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: maximumFrameRate, preferred: maximumFrameRate)
         displayLink.add(to: .main, forMode: .common)
         playbackDisplayLink = displayLink
         // 根据当前播放状态决定是否暂停刷新器，并立即同步一次进度。
         updatePlayButton()
         notifyPlaybackTime(currentTime)
+    }
+    
+    /// 视图离屏时才销毁刷新器；调整编辑设置只停止播放。
+    internal func stopPlaybackUpdates() {
+        stopPlayback()
+        playbackDisplayLink?.invalidate()
+        playbackDisplayLink = nil
     }
     
     internal func pausePlayback() {
@@ -247,14 +258,10 @@ final class VideoPreviewView: UIView {
     }
 
     internal func stopPlayback() {
-        // invalidate 后不能再次启用这个刷新器，置空以便下次重新创建
-        playbackDisplayLink?.invalidate()
-        playbackDisplayLink = nil
         cancelScrubbing()
-        player.pause()
-        updatePlayButton()
+        pausePlayback()
     }
-    
+
     //MARK: - Scrub
 
     internal func beginScrubbing() {
@@ -266,13 +273,14 @@ final class VideoPreviewView: UIView {
     }
 
     internal func scrub(to seconds: Double) {
-        guard !isFinishingScrub else { return }
-        updateProgress(at: seconds)
-        requestSeek(to: seconds)
+        guard isScrubbing, !isFinishingScrub, seconds.isFinite else { return }
+        pendingScrubTime = seconds
+        updatePlaybackDisplayLinkState()
     }
 
     internal func endScrubbing(at seconds: Double) {
         guard !isFinishingScrub else { return }
+        pendingScrubTime = nil
         isFinishingScrub = true
         updateProgress(at: seconds)
         requestSeek(to: seconds)
@@ -285,6 +293,7 @@ final class VideoPreviewView: UIView {
         player.currentItem?.cancelPendingSeeks()
         // 清除等待中的目标时间及本轮拖动状态。
         pendingSeekTime = nil
+        pendingScrubTime = nil
         isSeekInProgress = false
         isFinishingScrub = false
         isScrubbing = false
@@ -334,30 +343,38 @@ final class VideoPreviewView: UIView {
             make.size.equalTo(44)
         }
     }
+    
+    private func updatePlaybackFrame() {
+        // 每次回调，优先处理拖动，否则同步播放进度
+        if let seconds = pendingScrubTime {
+            pendingScrubTime = nil
+            updateProgress(at: seconds)
+            requestSeek(to: seconds)
+        } else if player.timeControlStatus == .playing {
+            notifyPlaybackTime(currentTime)
+        }
+        updatePlaybackDisplayLinkState()
+    }
+
+    private func updatePlaybackDisplayLinkState() {
+        // 有播放或拖动任务时，唤醒刷新器
+        playbackDisplayLink?.isPaused = player.timeControlStatus != .playing && pendingScrubTime == nil
+    }
 
     /// 拖动、惯性滚动和最终定位期间，由用户选中的位置主导进度。
     private func notifyPlaybackTime(_ seconds: Double) {
         guard !isScrubbing else { return }
         updateProgress(at: seconds)
         delegate?.videoPreviewView(self, didUpdateTime: seconds)
-        updatePlayButton()
     }
 
-    /// 配置并激活 App 共用的音频会话，声明当前按视频播放场景使用音频。
-    /// 音频会话决定声音的播放规则，不属于某一个 AVPlayer 或预览视图。
-    /// 此方法不会开始或恢复视频播放，实际播放仍由 player.play() 控制。
     private func configureAudioSession() {
         // .playback：用于以声音播放为主要用途的场景，手机处于静音模式时仍可出声。
         // 未指定 .mixWithOthers，默认不与其他 App 的音频混播，激活时可能中断其他音频。
         // .moviePlayback：声明正在播放视频，系统会针对扬声器、耳机等部分音频输出
-        // 采用适合视频播放的信号处理；它需要配合 .playback 类别使用。
-        // try? 表示配置失败时忽略错误，继续尝试激活会话和执行后续逻辑。
         try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .moviePlayback)
-
         // 激活音频会话，让系统按上述配置协调当前 App 与其他音频会话的使用。
         // 激活不会调用 player.play()，也不会解除 player.isMuted 设置的静音状态。
-        // 此操作可能影响其他 App 的声音，因此通常在准备实际播放时执行。
-        // 激活也可能失败；这里忽略错误，不中断调用方流程，但不代表激活一定成功。
         try? AVAudioSession.sharedInstance().setActive(true)
     }
 
@@ -370,6 +387,16 @@ final class VideoPreviewView: UIView {
                 }
                 self.isReady = item.status == .readyToPlay
                 self.updatePlayButton()
+            }
+        }
+    }
+
+    private func observePlaybackState() {
+        playerTimeControlStatusObservation = player.observe(\.timeControlStatus, options: [.initial, .new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.updatePlayButton()
+                self.notifyPlaybackTime(self.currentTime)
             }
         }
     }
@@ -411,6 +438,7 @@ final class VideoPreviewView: UIView {
     private func updatePlayButton() {
         let playing = player.timeControlStatus == .playing
         playPauseButton.setImage(UIImage(systemName: playing ? "pause.fill" : "play.fill"), for: .normal)
+        updatePlaybackDisplayLinkState()
     }
 
     private func updateProgress(at seconds: Double) {
@@ -434,6 +462,22 @@ final class VideoPreviewView: UIView {
     }
 
     // MARK: - Action
+
+    @objc
+    private func canvasPinchAction(_ gesture: UIPinchGestureRecognizer) {
+        guard isScalingEnabled, isReady else { return }
+        switch gesture.state {
+        case .began:
+            pausePlayback()
+        case .changed, .ended:
+            let factor = gesture.scale
+            gesture.scale = 1
+            guard factor.isFinite, factor > 0 else { return }
+            delegate?.videoPreviewView(self, didScaleBy: factor)
+        default:
+            break
+        }
+    }
 
     @objc
     private func progressSliderDidBeginScrubbing() {
@@ -472,9 +516,11 @@ final class VideoPreviewView: UIView {
             }
             if(isAtEnd) {
                 player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] finished in
-                    guard finished, let self  else { return }
-                    self.player.play()
-                    self.updatePlayButton()
+                    Task { @MainActor [weak self] in
+                        guard finished, let self, self.player.currentItem === currentItem else { return }
+                        self.player.play()
+                        self.updatePlayButton()
+                    }
                 }
             } else {
                 player.play()

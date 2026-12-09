@@ -11,7 +11,7 @@ import UIKit
 protocol TabContainerViewControllerDelegate: AnyObject {
     func menuNeedUpdateContentHeight(_ menu: TabContainerViewController)
     func tabContainerViewControllerDidBeginAdjusting(_ controller: TabContainerViewController)
-    func tabContainerViewController(_ controller: TabContainerViewController, didPreview settings: AudioVideoEditingSettings)
+    func tabContainerViewController(_ controller: TabContainerViewController, didSetting settings: AudioVideoEditingSettings)
     func tabContainerViewControllerDidChangeEditingState(_ controller: TabContainerViewController)
 }
 
@@ -24,10 +24,15 @@ final class TabContainerViewController: UIViewController {
     }
 
     internal weak var delegate: TabContainerViewControllerDelegate?
-    internal private(set) var settings = AudioVideoEditingSettings()
+
+    private let editor: AudioVideoEditor
 
     internal var isEditingTool: Bool {
         currentMenu != nil
+    }
+
+    internal var isCanvasScalingEnabled: Bool {
+        (currentMenu as? VideoCanvasViewController)?.isContentScalingEnabled ?? false
     }
 
     internal var contentHeight: CGFloat {
@@ -59,6 +64,17 @@ final class TabContainerViewController: UIViewController {
         return view
     }()
 
+    // MARK: - Life Cycle
+
+    internal init(editor: AudioVideoEditor) {
+        self.editor = editor
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     // MARK: - Overrides
 
     override func viewDidLoad() {
@@ -71,10 +87,17 @@ final class TabContainerViewController: UIViewController {
         }
     }
 
+    // MARK: - Public
+
+    internal func scaleCanvasContent(by factor: CGFloat) {
+        (currentMenu as? VideoCanvasViewController)?.scaleContent(by: factor)
+    }
+
+    // MARK: - Private
+
     private func showSubMenu(_ tool: Tool) {
         guard currentMenu == nil else { return }
-        // let controller = VideoCanvasViewController(settings: settings)
-        let controller = tool.viewControllerType.init(settings: settings)
+        let controller = tool.viewControllerType.init(settings: editor.settings)
         controller.delegate = self
         currentMenu = controller
         addChild(controller)
@@ -115,16 +138,17 @@ extension TabContainerViewController: SubContainerViewControllerDelegate {
         delegate?.menuNeedUpdateContentHeight(self)
     }
 
-    func subContainerViewController(_ controller: SubContainerViewController, didPreview settings: AudioVideoEditingSettings) {
+    func subContainerViewController(_ controller: SubContainerViewController, didSetting settings: AudioVideoEditingSettings) {
         guard controller === currentMenu else { return }
-        delegate?.tabContainerViewController(self, didPreview: settings)
+        editor.updateSettings(settings)
+        delegate?.tabContainerViewController(self, didSetting: editor.settings)
     }
 
     func subContainerViewController(_ controller: SubContainerViewController, didFinishWith settings: AudioVideoEditingSettings, isConfirmed: Bool) {
         guard controller === currentMenu else { return }
-        if isConfirmed {
-            self.settings = settings
-        }
+        // 确认和取消都提交菜单返回的最终设置，取消时菜单已恢复初始值。
+        editor.updateSettings(settings)
+        delegate?.tabContainerViewController(self, didSetting: editor.settings)
         dismissSubMenu()
     }
 }

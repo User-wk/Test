@@ -13,7 +13,11 @@ public final class AudioVideoViewController: UIViewController {
 
     private let initialClip: (asset: AVAsset, duration: Double)
 
+    private let fullscreenOrientation: UIInterfaceOrientation
+
     private var navigationBackGestureStates: [(recognizer: UIGestureRecognizer, wasEnabled: Bool)] = []
+    
+    private var canvasUpdateTask: Task<Void, Never>?
 
     private let editor: AudioVideoEditor
 
@@ -52,7 +56,7 @@ public final class AudioVideoViewController: UIViewController {
     }()
 
     private lazy var tabContainerViewController: TabContainerViewController = {
-        let controller = TabContainerViewController()
+        let controller = TabContainerViewController(editor: editor)
         controller.delegate = self
         return controller
     }()
@@ -64,6 +68,9 @@ public final class AudioVideoViewController: UIViewController {
     internal init(editor: AudioVideoEditor, asset: AVAsset, duration: Double) {
         self.editor = editor
         initialClip = (asset, duration)
+        // 初始画布采用首段素材校正拍摄方向后的尺寸，后续追加素材不改变全屏方向。
+        let initialSize = editor.content?.videoComposition.renderSize ?? .zero
+        fullscreenOrientation = initialSize.width > initialSize.height ? .landscapeRight : .portrait
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -73,6 +80,14 @@ public final class AudioVideoViewController: UIViewController {
 
     public override var preferredStatusBarStyle: UIStatusBarStyle {
         .lightContent
+    }
+
+    public override var supportedInterfaceOrientations: UIInterfaceOrientationMask {
+        previewView.isFullscreen && fullscreenOrientation.isLandscape ? .landscape : .portrait
+    }
+
+    public override var preferredInterfaceOrientationForPresentation: UIInterfaceOrientation {
+        previewView.isFullscreen ? fullscreenOrientation : .portrait
     }
 
     public override func viewDidLoad() {
@@ -94,10 +109,12 @@ public final class AudioVideoViewController: UIViewController {
         super.viewDidAppear(animated)
         disableNavigationBackGestures()
         previewView.startPlaybackUpdates()
+        updateCanvasScalingAvailability()
     }
 
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
+        previewView.isScalingEnabled = false
         for state in navigationBackGestureStates {
             state.recognizer.isEnabled = state.wasEnabled
         }
@@ -106,7 +123,7 @@ public final class AudioVideoViewController: UIViewController {
 
     public override func viewDidDisappear(_ animated: Bool) {
         super.viewDidDisappear(animated)
-        previewView.stopPlayback()
+        previewView.stopPlaybackUpdates()
     }
 
     // MARK: - Private
@@ -177,6 +194,13 @@ public final class AudioVideoViewController: UIViewController {
         }
     }
 
+    private func updatePreviewOrientation() {
+        setNeedsUpdateOfSupportedInterfaceOrientations()
+        navigationController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        let orientations: UIInterfaceOrientationMask = preferredInterfaceOrientationForPresentation.isLandscape ? .landscapeRight : .portrait
+        view.window?.windowScene?.requestGeometryUpdate(.iOS(interfaceOrientations: orientations))
+    }
+
     private func updateTabContainerHeight(animated: Bool = false) {
         tabContainerView.snp.updateConstraints { make in
             make.height.equalTo(tabContainerHeight)
@@ -208,11 +232,16 @@ public final class AudioVideoViewController: UIViewController {
         let isIdle = editor.progress == nil
         updateTimelineControls()
         view.isUserInteractionEnabled = isIdle
+        updateCanvasScalingAvailability()
         if let progress = editor.progress {
             saveProgressView.show(progress: progress)
         } else {
             saveProgressView.hide()
         }
+    }
+
+    private func updateCanvasScalingAvailability() {
+        previewView.isScalingEnabled = tabContainerViewController.isCanvasScalingEnabled && editor.progress == nil && view.window != nil
     }
 
     private func presentVideoPicker() {
@@ -239,14 +268,10 @@ public final class AudioVideoViewController: UIViewController {
 
     @objc
     private func saveButtonAction() {
-        let settings = tabContainerViewController.settings
-        let speed = Double(settings.speed)
-        let volume = settings.volume
-        let isMuted = previewView.isMuted
         Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                try await self.editor.saveToPhotoLibrary(speed: speed, volume: volume, isMuted: isMuted)
+                try await self.editor.saveToPhotoLibrary()
                 VideoAlert.showAlert(title: "保存成功", message: "编辑后的视频已保存到相册，原视频不会被修改。")
             } catch {
                 VideoAlert.showAlert(title: "保存失败", message: error.localizedDescription)
@@ -257,7 +282,6 @@ public final class AudioVideoViewController: UIViewController {
 
 // MARK: - TabContainerViewControllerDelegate
 extension AudioVideoViewController: TabContainerViewControllerDelegate {
-
     func tabContainerViewControllerDidBeginAdjusting(_ controller: TabContainerViewController) {
         previewView.pausePlayback()
     }
@@ -266,12 +290,30 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
         updateTabContainerHeight(animated: true)
     }
 
-    func tabContainerViewController(_ controller: TabContainerViewController, didPreview settings: AudioVideoEditingSettings) {
+    func tabContainerViewController(_ controller: TabContainerViewController, didSetting settings: AudioVideoEditingSettings) {
+        updateCanvasScalingAvailability()
+        previewView.pausePlayback()
         previewView.volume = settings.volume
+        previewView.isMuted = settings.isMuted
         previewView.playbackRate = settings.speed
+
+        canvasUpdateTask?.cancel()
+        canvasUpdateTask = Task { @MainActor [weak self] in
+            guard let self else { return }
+            do {
+                let content = try await self.editor.updateVideoComposition()
+                try Task.checkCancellation()
+                self.previewView.updateVideoComposition(content.videoComposition)
+            } catch is CancellationError {
+                // 新设置已到来，忽略被取消的旧任务。
+            } catch {
+                VideoAlert.showAlert(title: "画布更新失败", message: error.localizedDescription)
+            }
+        }
     }
 
     func tabContainerViewControllerDidChangeEditingState(_ controller: TabContainerViewController) {
+        updateCanvasScalingAvailability()
         view.layoutIfNeeded()
         updateNavigationBar(animated: true)
     }
@@ -279,6 +321,10 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
 
 // MARK: - VideoPreviewViewDelegate
 extension AudioVideoViewController: VideoPreviewViewDelegate {
+
+    func videoPreviewView(_ previewView: VideoPreviewView, didScaleBy factor: CGFloat) {
+        tabContainerViewController.scaleCanvasContent(by: factor)
+    }
 
     func videoPreviewView(_ previewView: VideoPreviewView, didUpdateTime seconds: Double) {
         timelineStripView.updatePlaybackTime(seconds)
@@ -295,6 +341,7 @@ extension AudioVideoViewController: VideoPreviewViewDelegate {
         tabContainerView.isHidden = isFullscreen
         updateTabContainerHeight(animated: true)
         updateNavigationBar(animated: true)
+        updatePreviewOrientation()
     }
 }
 
@@ -327,6 +374,9 @@ extension AudioVideoViewController: AudioVideoEditorDelegate {
 
     func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
         previewView.setContent(content)
+        previewView.volume = editor.settings.volume
+        previewView.isMuted = editor.settings.isMuted
+        previewView.playbackRate = editor.settings.speed
         timelineStripView.append(asset: asset, duration: duration, totalDuration: content.duration)
         timelineStripView.updatePlaybackTime(previewView.currentTime)
         updateTimelineControls()
