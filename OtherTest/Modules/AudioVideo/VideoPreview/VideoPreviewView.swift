@@ -10,10 +10,13 @@ import UIKit
 
 private final class PlaybackSurfaceView: UIView {
 
-    internal var playerLayer: AVPlayerLayer {
+    // playerLayer 只是方便访问的计算属性
+    var playerLayer: AVPlayerLayer {
         layer as! AVPlayerLayer
     }
 
+    // UIView 自带一个 layer，其类型是 CALayer
+    // 重写layerClass,告诉它UIKit，要采用一个AVPlayerLayer作为layer
     override class var layerClass: AnyClass {
         AVPlayerLayer.self
     }
@@ -123,9 +126,10 @@ final class VideoPreviewView: UIView {
         return player
     }()
 
+    // preview 收到的已经是一张包含背景和前景的完整视频帧，因此界面层不需要再添加一个 Canvas 视图来显示背景
     private lazy var playerContainerView: PlaybackSurfaceView = {
         let playerContainerView = PlaybackSurfaceView()
-        playerContainerView.backgroundColor = UIColor.gray
+        playerContainerView.backgroundColor = UIColor.gray  // 预览容器的颜色
         playerContainerView.playerLayer.player = player
         playerContainerView.playerLayer.videoGravity = .resizeAspect
         
@@ -192,7 +196,7 @@ final class VideoPreviewView: UIView {
         playbackDisplayLink?.invalidate()
     }
 
-    // MARK: - Play
+    // MARK: - Public Play
 
     /// 替换预览内容，并尝试保留替换前的播放位置。
     internal func setContent(_ content: AudioVideoContent) {
@@ -262,7 +266,7 @@ final class VideoPreviewView: UIView {
         pausePlayback()
     }
 
-    //MARK: - Scrub
+    //MARK: - Public Scrub
 
     internal func beginScrubbing() {
         guard duration > 0 else { return }

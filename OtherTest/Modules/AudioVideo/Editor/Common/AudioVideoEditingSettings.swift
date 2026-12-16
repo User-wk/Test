@@ -57,8 +57,12 @@ struct AudioVideoEditingSettings {
     // MARK: - Background
 
     var canvasBackground: VideoCanvasBackground = .none
-    var canvasContentScale: CGFloat = defaultCanvasContentScale
 
+    var canvasContentScale: CGFloat = defaultCanvasContentScale
     static let defaultCanvasContentScale: CGFloat = 0.8
-    static let canvasContentScaleRange: ClosedRange<CGFloat> = 0.2...1.8
+    static let canvasContentScaleRange: ClosedRange<CGFloat> = 0.2...5
+
+    var canvasBackgroundBlur: Float = defaultCanvasBackgroundBlur
+    static let defaultCanvasBackgroundBlur: Float = 0.5
+    static let canvasBackgroundBlurRange: ClosedRange<Float> = 0...1
 }

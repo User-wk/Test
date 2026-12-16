@@ -30,6 +30,16 @@ final class VideoCanvasViewController: SubContainerViewController {
 
     private let bottomBarHeight: CGFloat = 50
 
+    private let blurPanelHeight: CGFloat = 80
+
+    private var isBlurSliderVisible: Bool {
+        guard selectedTab == .image else { return false }
+        if case .videoFrame = settings.canvasBackground {
+            return true
+        }
+        return false
+    }
+
     private let imageSymbolNames = ["1.circle", "2.circle", "3.circle"]
 
     private lazy var backgroundImages: [CGImage?] = (1...3).map { index in
@@ -70,6 +80,23 @@ final class VideoCanvasViewController: SubContainerViewController {
     }()
 
     private lazy var contentView = UIView()
+
+    private lazy var blurPanel: UIView = {
+        let view = UIView()
+        view.isHidden = true
+        return view
+    }()
+
+    private lazy var blurSlider: VideoSlider = {
+        let slider = VideoSlider()
+        slider.minimumValue = AudioVideoEditingSettings.canvasBackgroundBlurRange.lowerBound
+        slider.maximumValue = AudioVideoEditingSettings.canvasBackgroundBlurRange.upperBound
+        slider.valueFormat = .percentage
+        slider.valueLabelDisplayMode = .always
+        slider.addTarget(self, action: #selector(blurSliderTouchDownAction), for: .touchDown)
+        slider.addTarget(self, action: #selector(blurSliderValueChangedAction(_:)), for: .valueChanged)
+        return slider
+    }()
 
     private lazy var bottomBar: UIView = {
         let view = UIView()
@@ -136,6 +163,12 @@ final class VideoCanvasViewController: SubContainerViewController {
     required init(settings: AudioVideoEditingSettings) {
         self.settings = settings
         initialSettings = settings
+        switch settings.canvasBackground {
+        case .image, .videoFrame:
+            selectedTab = .image
+        case .none, .solid, .gradient:
+            selectedTab = .gradient
+        }
         super.init(settings: settings)
     }
 
@@ -144,6 +177,10 @@ final class VideoCanvasViewController: SubContainerViewController {
     }
 
     // MARK: - Overrides
+
+    override var contentHeight: CGFloat {
+        isBlurSliderVisible ? bottomBarHeight + blurPanelHeight + 60 + 16 : super.contentHeight
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -188,6 +225,8 @@ final class VideoCanvasViewController: SubContainerViewController {
         [cancelButton, nameView, confirmButton].forEach(bottomBar.addSubview)
         contentView.addSubview(gradientsCollectionView)
         contentView.addSubview(imageCollectionView)
+        contentView.addSubview(blurPanel)
+        blurPanel.addSubview(blurSlider)
     }
 
     private func makeConstraints() {
@@ -215,17 +254,33 @@ final class VideoCanvasViewController: SubContainerViewController {
         }
         gradientsCollectionView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()
-            make.center.equalToSuperview()
+            make.centerY.equalToSuperview()
             make.height.equalTo(60)
         }
         imageCollectionView.snp.makeConstraints { make in
             make.edges.equalTo(gradientsCollectionView)
+        }
+        blurPanel.snp.makeConstraints { make in
+            make.top.leading.trailing.equalToSuperview()
+            make.height.equalTo(blurPanelHeight)
+        }
+        blurSlider.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.leading.greaterThanOrEqualTo(66)
+            make.trailing.lessThanOrEqualTo(-66)
+            make.width.equalTo(AudioVideoAppearance.sliderMaxWidth).priority(.high)
+            make.height.equalTo(72)
         }
     }
 
     private func updateContent() {
         imageCollectionView.isHidden = selectedTab != .image
         gradientsCollectionView.isHidden = selectedTab != .gradient
+        blurPanel.isHidden = !isBlurSliderVisible
+        blurSlider.value = settings.canvasBackgroundBlur
+        gradientsCollectionView.snp.updateConstraints { make in
+            make.centerY.equalToSuperview().offset(isBlurSliderVisible ? blurPanelHeight / 2 : 0)
+        }
         for collectionView in [gradientsCollectionView, imageCollectionView] {
             for indexPath in collectionView.indexPathsForSelectedItems ?? [] {
                 collectionView.deselectItem(at: indexPath, animated: false)
@@ -237,7 +292,10 @@ final class VideoCanvasViewController: SubContainerViewController {
         }
         if case let .image(image) = settings.canvasBackground,
            let index = backgroundImages.firstIndex(where: { $0 === image }) {
-            imageCollectionView.selectItem(at: IndexPath(item: index + 1, section: 0), animated: false, scrollPosition: [])
+            imageCollectionView.selectItem(at: IndexPath(item: index + 2, section: 0), animated: false, scrollPosition: [])
+        }
+        if case .videoFrame = settings.canvasBackground {
+            imageCollectionView.selectItem(at: IndexPath(item: 1, section: 0), animated: false, scrollPosition: [])
         }
         if case .none = settings.canvasBackground {
             for collectionView in [gradientsCollectionView, imageCollectionView] {
@@ -247,6 +305,18 @@ final class VideoCanvasViewController: SubContainerViewController {
     }
 
     // MARK: - Action
+
+    @objc
+    private func blurSliderTouchDownAction() {
+        delegate?.subContainerViewControllerDidBeginAdjusting(self)
+    }
+
+    @objc
+    private func blurSliderValueChangedAction(_ sender: VideoSlider) {
+        guard isBlurSliderVisible else { return }
+        settings.canvasBackgroundBlur = sender.value
+        delegate?.subContainerViewController(self, didSetting: settings)
+    }
 
     @objc
     private func cancelButtonAction() {
@@ -280,7 +350,7 @@ extension VideoCanvasViewController: TabMenuNameViewDelegate {
 extension VideoCanvasViewController: UICollectionViewDataSource, UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
-        (collectionView === imageCollectionView ? backgroundImages.count : gradients.count) + 1
+        collectionView === imageCollectionView ? backgroundImages.count + 2 : gradients.count + 1
     }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
@@ -288,8 +358,10 @@ extension VideoCanvasViewController: UICollectionViewDataSource, UICollectionVie
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: AudioVideoItemCell.reuseIdentifier, for: indexPath) as! AudioVideoItemCell
             if indexPath.item == 0 {
                 cell.configure(title: "Empty", image: UIImage(named: "icon_empty")?.withRenderingMode(.alwaysTemplate))
+            } else if indexPath.item == 1 {
+                cell.configure(title: "Video", image: UIImage(systemName: "video"))
             } else {
-                cell.configure(title: String(indexPath.item), image: UIImage(systemName: imageSymbolNames[indexPath.item - 1]))
+                cell.configure(title: String(indexPath.item - 1), image: UIImage(systemName: imageSymbolNames[indexPath.item - 2]))
             }
             return cell
         }
@@ -303,11 +375,15 @@ extension VideoCanvasViewController: UICollectionViewDataSource, UICollectionVie
         if indexPath.item == 0 {
             settings.canvasBackground = .none
         } else if collectionView === imageCollectionView {
-            guard let image = backgroundImages[indexPath.item - 1] else {
-                updateContent()
-                return
+            if indexPath.item == 1 {
+                settings.canvasBackground = .videoFrame
+            } else {
+                guard let image = backgroundImages[indexPath.item - 2] else {
+                    updateContent()
+                    return
+                }
+                settings.canvasBackground = .image(image)
             }
-            settings.canvasBackground = .image(image)
         } else {
             let colors = gradients[indexPath.item - 1]
             settings.canvasBackground = .gradient(top: colors[0].cgColor, bottom: colors[1].cgColor)

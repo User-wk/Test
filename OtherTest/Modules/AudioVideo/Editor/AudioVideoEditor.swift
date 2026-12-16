@@ -148,9 +148,14 @@ final class AudioVideoEditor {
     /// 同步保存编辑设置，预览失败或取消时仍保留用户的最新选择。
     internal func updateSettings(_ settings: AudioVideoEditingSettings) {
         var settings = settings
-        let range = AudioVideoEditingSettings.canvasContentScaleRange
+        let scaleRange = AudioVideoEditingSettings.canvasContentScaleRange
         let scale = settings.canvasContentScale
-        settings.canvasContentScale = scale.isFinite ? min(max(scale, range.lowerBound), range.upperBound) : AudioVideoEditingSettings.defaultCanvasContentScale
+        settings.canvasContentScale = scale.isFinite ? min(max(scale, scaleRange.lowerBound), scaleRange.upperBound) : AudioVideoEditingSettings.defaultCanvasContentScale
+        
+        let blurRange = AudioVideoEditingSettings.canvasBackgroundBlurRange
+        let blur = settings.canvasBackgroundBlur
+        settings.canvasBackgroundBlur = blur.isFinite ? min(max(blur, blurRange.lowerBound), blurRange.upperBound) : AudioVideoEditingSettings.defaultCanvasBackgroundBlur
+        
         self.settings = settings
         settingsRevision = UUID()
     }
@@ -162,14 +167,19 @@ final class AudioVideoEditor {
         }
         let settings = self.settings
         let revision = settingsRevision
-        let videoComposition = try await makeVideoComposition(for: composition, background: settings.canvasBackground, contentScale: settings.canvasContentScale)
-        // 如果外部取消了旧的刷新任务，不再提交它的结果。
+        let videoComposition = try await makeVideoComposition(for: composition,
+                                                              background: settings.canvasBackground,
+                                                              backgroundBlur: settings.canvasBackgroundBlur,
+                                                              contentScale: settings.canvasContentScale)
+        // 如果外部取消了旧的刷新任务，不再提交它的结果
         try Task.checkCancellation()
         
         guard content?.asset === currentContent.asset, settingsRevision == revision else {
             throw CancellationError()
         }
-        let updatedContent = AudioVideoContent(asset: currentContent.asset, videoComposition: videoComposition, duration: currentContent.duration)
+        let updatedContent = AudioVideoContent(asset: currentContent.asset,
+                                               videoComposition: videoComposition,
+                                               duration: currentContent.duration)
         content = updatedContent
         return updatedContent
     }
@@ -241,9 +251,9 @@ final class AudioVideoEditor {
         return composition
     }
 
-    private func makeVideoComposition(for composition: AVComposition, background: VideoCanvasBackground, contentScale: CGFloat) async throws -> AVVideoComposition {
+    private func makeVideoComposition(for composition: AVComposition, background: VideoCanvasBackground, backgroundBlur: Float, contentScale: CGFloat) async throws -> AVVideoComposition {
         var configuration = try await AVVideoComposition.Configuration(for: composition)
-        // 获取合成里所有的视频轨道
+        // 获取时间线里所有的视频轨道
         let tracks = try await composition.loadTracks(withMediaType: .video)
         var renderSize = CGSize.zero
         var videoLayers: [CMPersistentTrackID: VideoCanvasLayer] = [:]
@@ -253,35 +263,44 @@ final class AudioVideoEditor {
             guard let format = try await track.load(.formatDescriptions).first else {
                 throw VideoImportError.invalidVideo
             }
+            // 编码帧的像素尺寸；用于校验视频尺寸，并将有效显示区域转换为归一化坐标。
             let encodedSize = CMVideoFormatDescriptionGetDimensions(format)
+            // 编码帧中的有效显示区域，采用左下角为原点的坐标系；用于确定需要保留的画面范围。
             let cleanAperture = CMVideoFormatDescriptionGetCleanAperture(format, originIsAtTopLeft: false)
+            // 考虑有效显示区域和像素宽高比后的显示尺寸，尚未应用轨道方向变换；用于计算画面的实际显示比例和变换后的范围。
             let presentationSize = CMVideoFormatDescriptionGetPresentationDimensions(format, usePixelAspectRatio: true, useCleanAperture: true)
-            guard encodedSize.width > 0, encodedSize.height > 0,
-                  cleanAperture.minX.isFinite, cleanAperture.minY.isFinite,
-                  cleanAperture.width.isFinite, cleanAperture.height.isFinite,
-                  cleanAperture.width > 0, cleanAperture.height > 0 else {
-                throw VideoImportError.invalidVideo
-            }
-            let normalizedCleanAperture = CGRect(x: cleanAperture.minX / CGFloat(encodedSize.width), y: cleanAperture.minY / CGFloat(encodedSize.height), width: cleanAperture.width / CGFloat(encodedSize.width), height: cleanAperture.height / CGFloat(encodedSize.height))
-            // 应用视频方向，得到显示时的宽高
+            // 有效显示区域相对于编码帧的位置和尺寸比例；供合成器映射到输入图像并裁剪有效画面。
+            let normalizedCleanAperture = CGRect(
+                x: cleanAperture.minX / CGFloat(encodedSize.width),
+                y: cleanAperture.minY / CGFloat(encodedSize.height),
+                width: cleanAperture.width / CGFloat(encodedSize.width),
+                height: cleanAperture.height / CGFloat(encodedSize.height)
+            )
+            // 轨道的首选显示变换，包含旋转、平移等信息；用于将画面调整到正确的显示方向。
             let preferredTransform = try await track.load(.preferredTransform)
+            // 显示矩形应用轨道方向变换后的包围矩形；用于确定画面占用的宽高，并消除变换产生的原点偏移。
             let rect = CGRect(origin: .zero, size: presentationSize).applying(preferredTransform)
-            guard rect.width.isFinite, rect.height.isFinite, rect.width > 0, rect.height > 0 else {
-                throw VideoImportError.invalidVideo
-            }
             if renderSize == .zero {
-                renderSize = CGSize(width: ceil(rect.width / 2) * 2, height: ceil(rect.height / 2) * 2) /* 采用第一段视频的rect,来设置画布的大小 */
+                // 所有轨道共用的输出画布尺寸；采用第一条视频轨道变换后的宽高，并向上取偶数以适配编码。
+                renderSize = CGSize(width: ceil(rect.width / 2) * 2, height: ceil(rect.height / 2) * 2)
             }
-            // 根据有效显示尺寸等比缩放并居中，合成器先将编码帧归一到同一坐标空间。
+            // 将当前画面完整放入画布的等比缩放比例；保证缩放后的宽高均不超过画布。
             let fitScale = min(renderSize.width / rect.width, renderSize.height / rect.height)
+            // 最终缩放比例；在适配画布的基础上，应用内容缩放设置。
             let scale = fitScale * effectiveContentScale
+            // 缩放后画面在画布中的水平、垂直偏移；用于将画面居中。
             let offsetX = (renderSize.width - rect.width * scale) / 2
             let offsetY = (renderSize.height - rect.height * scale) / 2
+            // 从合成器归一后的显示坐标映射到画布的变换；依次校正方向、消除原点偏移、缩放并居中。
             let transform = preferredTransform
                 .concatenating(CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
                 .concatenating(CGAffineTransform(scaleX: scale, y: scale))
                 .concatenating(CGAffineTransform(translationX: offsetX, y: offsetY))
-            videoLayers[track.trackID] = VideoCanvasLayer(trackID: track.trackID, transform: transform, normalizedCleanAperture: normalizedCleanAperture, presentationSize: presentationSize)
+            videoLayers[track.trackID] = VideoCanvasLayer(trackID: track.trackID,
+                                                          transform: transform,
+                                                          preferredTransform: preferredTransform,
+                                                          normalizedCleanAperture: normalizedCleanAperture,
+                                                          presentationSize: presentationSize)
         }
         guard renderSize != .zero else {
             throw VideoImportError.invalidVideo
@@ -289,7 +308,8 @@ final class AudioVideoEditor {
         configuration.renderSize = renderSize /* renderSize 决定输出画布的像素宽高，不是播放器视图的 point 尺寸 */
         configuration.sourceTrackIDForFrameTiming = kCMPersistentTrackID_Invalid /* sourceTrackIDForFrameTiming 指定用于派生帧时序的源轨道；这里不绑定任何单一源轨道 */
         configuration.frameDuration = CMTime(value: 1, timescale: 30)   /* 统一按 30 fps 渲染 */
-        configuration.customVideoCompositorClass = VideoCanvasCompositor.self
+        
+        configuration.customVideoCompositorClass = VideoCanvasCompositor.self   /* 创建合成规则时，使用这个自定义的类，管线调用会向它要对应的接口*/
         
         configuration.instructions = try configuration.instructions.map { item in
             guard let instruction = item as? AVVideoCompositionInstruction else {
@@ -301,7 +321,22 @@ final class AudioVideoEditor {
                 }
                 return videoLayer
             }
-            return VideoCanvasInstruction(timeRange: instruction.timeRange, layers: layers, background: background)
+            let backgroundTrackID: CMPersistentTrackID?
+            if case .videoFrame = background {
+                // 当前编辑器顺序拼接片段，每个时段只有一个视频图层，明确使用该片段作为背景来源。
+                // 多图层同时显示时需另行指定来源，不能通过图层顺序推断。
+                guard layers.count == 1 else {
+                    throw VideoImportError.invalidVideo
+                }
+                backgroundTrackID = layers[0].trackID
+            } else {
+                backgroundTrackID = nil
+            }
+            return VideoCanvasInstruction(timeRange: instruction.timeRange,
+                                          layers: layers,
+                                          background: background,
+                                          backgroundTrackID: backgroundTrackID,
+                                          backgroundBlur: backgroundBlur)
         }
         return AVVideoComposition(configuration: configuration)
     }
@@ -443,7 +478,7 @@ final class AudioVideoEditor {
                 }
                 // 使用临时数组尝试重建，准备失败前不改变已有片段列表和预览内容。
                 let composition = try await self.makeVideoCompositionAsset(from: self.videoClips + [asset])
-                let videoComposition = try await self.makeVideoComposition(for: composition, background: self.settings.canvasBackground, contentScale: self.settings.canvasContentScale)
+                let videoComposition = try await self.makeVideoComposition(for: composition, background: self.settings.canvasBackground, backgroundBlur: self.settings.canvasBackgroundBlur, contentScale: self.settings.canvasContentScale)
                 // 异步准备期间可能收到取消请求，提交状态前再确认一次。
                 try Task.checkCancellation()
                 let content = AudioVideoContent(asset: composition, videoComposition: videoComposition, duration: composition.duration.seconds)
@@ -497,7 +532,7 @@ final class AudioVideoEditor {
 
         let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality)!
         // 变速后时段范围已经改变，需要基于缩放后的时间线重新生成渲染指令。
-        exporter.videoComposition = try await makeVideoComposition(for: composition, background: settings.canvasBackground, contentScale: settings.canvasContentScale)
+        exporter.videoComposition = try await makeVideoComposition(for: composition, background: settings.canvasBackground, backgroundBlur: settings.canvasBackgroundBlur, contentScale: settings.canvasContentScale)
         let audioMix = AVMutableAudioMix()
         audioMix.inputParameters = composition.tracks(withMediaType: .audio).map { track in
             let parameters = AVMutableAudioMixInputParameters(track: track)
