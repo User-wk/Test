@@ -24,13 +24,11 @@ final class VideoCanvasViewController: SubContainerViewController {
 
     private lazy var scaleFeedbackGenerator = UISelectionFeedbackGenerator()
 
-    internal var isContentScalingEnabled: Bool {
-        settings.canvasBackground.isEnabled
-    }
-
     private let bottomBarHeight: CGFloat = 50
 
     private let blurPanelHeight: CGFloat = 80
+    
+    private let collectionViewHeight: CGFloat = 60
 
     private var isBlurSliderVisible: Bool {
         guard selectedTab == .image else { return false }
@@ -147,7 +145,7 @@ final class VideoCanvasViewController: SubContainerViewController {
         let layout = MiddleLeftAlignFlowLayout()
         layout.itemSize = CGSize(width: 30, height: 30)
         layout.minimumLineSpacing = 16
-        layout.sectionInset = UIEdgeInsets(top: 7, left: 12, bottom: 7, right: 12)
+        layout.sectionInset = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
         let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
         collectionView.backgroundColor = .clear
         collectionView.showsHorizontalScrollIndicator = false
@@ -179,7 +177,7 @@ final class VideoCanvasViewController: SubContainerViewController {
     // MARK: - Overrides
 
     override var contentHeight: CGFloat {
-        isBlurSliderVisible ? bottomBarHeight + blurPanelHeight + 60 + 16 : super.contentHeight
+        isBlurSliderVisible ? bottomBarHeight + blurPanelHeight + collectionViewHeight : super.contentHeight
     }
 
     override func viewDidLoad() {
@@ -192,7 +190,7 @@ final class VideoCanvasViewController: SubContainerViewController {
     // MARK: - Public
 
     internal func scaleContent(by factor: CGFloat) {
-        guard isContentScalingEnabled, factor.isFinite, factor > 0 else { return }
+        guard factor.isFinite, factor > 0 else { return }
         let range = AudioVideoEditingSettings.canvasContentScaleRange
         let previousScale = settings.canvasContentScale
         let scale = min(max(previousScale * factor, range.lowerBound), range.upperBound)
@@ -234,6 +232,27 @@ final class VideoCanvasViewController: SubContainerViewController {
             make.top.leading.trailing.equalToSuperview()
             make.bottom.equalTo(bottomBar.snp.top)
         }
+        blurPanel.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.bottom.equalTo(self.imageCollectionView.snp.top)
+            make.height.equalTo(blurPanelHeight)
+        }
+        blurSlider.snp.makeConstraints { make in
+            make.center.equalToSuperview()
+            make.leading.greaterThanOrEqualTo(66)
+            make.trailing.lessThanOrEqualTo(-66)
+            make.width.equalTo(AudioVideoAppearance.sliderMaxWidth).priority(.high)
+            make.height.equalTo(60)
+        }
+        gradientsCollectionView.snp.makeConstraints { make in
+            make.leading.trailing.equalToSuperview()
+            make.bottom.equalToSuperview().offset(-10)
+            make.height.equalTo(collectionViewHeight)
+        }
+        imageCollectionView.snp.makeConstraints { make in
+            make.edges.equalTo(gradientsCollectionView)
+        }
+        
         bottomBar.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()
             make.bottom.equalTo(view.safeAreaLayoutGuide)
@@ -252,25 +271,7 @@ final class VideoCanvasViewController: SubContainerViewController {
             make.leading.equalTo(cancelButton.snp.trailing)
             make.trailing.equalTo(confirmButton.snp.leading)
         }
-        gradientsCollectionView.snp.makeConstraints { make in
-            make.leading.trailing.equalToSuperview()
-            make.centerY.equalToSuperview()
-            make.height.equalTo(60)
-        }
-        imageCollectionView.snp.makeConstraints { make in
-            make.edges.equalTo(gradientsCollectionView)
-        }
-        blurPanel.snp.makeConstraints { make in
-            make.top.leading.trailing.equalToSuperview()
-            make.height.equalTo(blurPanelHeight)
-        }
-        blurSlider.snp.makeConstraints { make in
-            make.center.equalToSuperview()
-            make.leading.greaterThanOrEqualTo(66)
-            make.trailing.lessThanOrEqualTo(-66)
-            make.width.equalTo(AudioVideoAppearance.sliderMaxWidth).priority(.high)
-            make.height.equalTo(72)
-        }
+
     }
 
     private func updateContent() {
@@ -278,9 +279,6 @@ final class VideoCanvasViewController: SubContainerViewController {
         gradientsCollectionView.isHidden = selectedTab != .gradient
         blurPanel.isHidden = !isBlurSliderVisible
         blurSlider.value = settings.canvasBackgroundBlur
-        gradientsCollectionView.snp.updateConstraints { make in
-            make.centerY.equalToSuperview().offset(isBlurSliderVisible ? blurPanelHeight / 2 : 0)
-        }
         for collectionView in [gradientsCollectionView, imageCollectionView] {
             for indexPath in collectionView.indexPathsForSelectedItems ?? [] {
                 collectionView.deselectItem(at: indexPath, animated: false)
@@ -372,6 +370,7 @@ extension VideoCanvasViewController: UICollectionViewDataSource, UICollectionVie
     
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         let previousHeight = contentHeight
+        let previousBackground = settings.canvasBackground
         if indexPath.item == 0 {
             settings.canvasBackground = .none
         } else if collectionView === imageCollectionView {
@@ -387,6 +386,10 @@ extension VideoCanvasViewController: UICollectionViewDataSource, UICollectionVie
         } else {
             let colors = gradients[indexPath.item - 1]
             settings.canvasBackground = .gradient(top: colors[0].cgColor, bottom: colors[1].cgColor)
+        }
+        // 从无背景切换到有背景时应用默认缩放，切换背景样式时保留当前缩放。
+        if case .none = previousBackground, indexPath.item != 0, settings.canvasContentScale == 1{
+            settings.canvasContentScale = AudioVideoEditingSettings.defaultCanvasBackgroundContentScale
         }
         updateContent()
         if contentHeight != previousHeight {

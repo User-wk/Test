@@ -31,10 +31,6 @@ final class TabContainerViewController: UIViewController {
         currentMenu != nil
     }
 
-    internal var isCanvasScalingEnabled: Bool {
-        (currentMenu as? VideoCanvasViewController)?.isContentScalingEnabled ?? false
-    }
-
     internal var contentHeight: CGFloat {
         currentMenu?.contentHeight ?? (collectionViewHeight + collectionViewVerticalInset * 2)
     }

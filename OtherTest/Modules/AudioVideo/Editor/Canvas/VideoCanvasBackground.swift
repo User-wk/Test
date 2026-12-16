@@ -17,13 +17,5 @@ enum VideoCanvasBackground {
     case image(CGImage)
     // 使用当前时刻的视频帧，随播放和拖动进度实时更新。
     case videoFrame
-
-    var isEnabled: Bool {
-        switch self {
-        case .none:
-            return false
-        case .solid, .gradient, .image, .videoFrame:
-            return true
-        }
-    }
+    
 }

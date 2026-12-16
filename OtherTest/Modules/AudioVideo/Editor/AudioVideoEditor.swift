@@ -77,7 +77,7 @@ final class AudioVideoEditor {
     /// 合成轨道仍引用这些文件，因此不能在导入成功后立即删除。
     private var temporaryVideoURLs: [URL] = []
 
-    /// 按导入顺序保留源片段的 AVAsset，新片段准备成功后才加入这个数组。
+    /// 按播放顺序保留源片段的 AVAsset，新片段准备成功后插入开头。
     /// AVAsset 是媒体的逻辑表示，不能根据对象数量推断底层文件数量或文件格式。
     private var videoClips: [AVAsset] = []
 
@@ -257,7 +257,7 @@ final class AudioVideoEditor {
         let tracks = try await composition.loadTracks(withMediaType: .video)
         var renderSize = CGSize.zero
         var videoLayers: [CMPersistentTrackID: VideoCanvasLayer] = [:]
-        let effectiveContentScale: CGFloat = background.isEnabled ? contentScale : 1
+        let effectiveContentScale: CGFloat = contentScale
         for track in tracks {
             // 获取当前轨道的有效显示尺寸
             guard let format = try await track.load(.formatDescriptions).first else {
@@ -477,13 +477,14 @@ final class AudioVideoEditor {
                     throw VideoImportError.invalidVideo
                 }
                 // 使用临时数组尝试重建，准备失败前不改变已有片段列表和预览内容。
-                let composition = try await self.makeVideoCompositionAsset(from: self.videoClips + [asset])
+                let videoClips = [asset] + self.videoClips
+                let composition = try await self.makeVideoCompositionAsset(from: videoClips)
                 let videoComposition = try await self.makeVideoComposition(for: composition, background: self.settings.canvasBackground, backgroundBlur: self.settings.canvasBackgroundBlur, contentScale: self.settings.canvasContentScale)
                 // 异步准备期间可能收到取消请求，提交状态前再确认一次。
                 try Task.checkCancellation()
                 let content = AudioVideoContent(asset: composition, videoComposition: videoComposition, duration: composition.duration.seconds)
 
-                self.videoClips.append(asset)
+                self.videoClips = videoClips
                 if let temporaryURL {
                     self.temporaryVideoURLs.append(temporaryURL)
                 }

@@ -124,6 +124,7 @@ final class TimelineStripView: UIView {
 
     internal func append(asset: AVAsset, duration clipDuration: Double, totalDuration: Double) {
         duration = totalDuration
+        currentTime = 0
         let videoStripStackView = makeVideoStripStackView()
         // 各片段共用固定比例，追加时不缩放已有片段。
         let pointsPerSecond = videoStripThumbnailWidth / 2
@@ -139,7 +140,7 @@ final class TimelineStripView: UIView {
             videoStripStackView.addArrangedSubview(itemView)
             imageViews.append(itemView.imageView)
         }
-        videoStripsStackView.addArrangedSubview(videoStripStackView)
+        videoStripsStackView.insertArrangedSubview(videoStripStackView, at: 0)
         videoStripWidth += clipWidth
         generateThumbnails(for: asset, at: thumbnailTimes, imageViews: imageViews)
         setNeedsLayout()

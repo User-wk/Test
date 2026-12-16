@@ -109,12 +109,10 @@ public final class AudioVideoViewController: UIViewController {
         super.viewDidAppear(animated)
         disableNavigationBackGestures()
         previewView.startPlaybackUpdates()
-        updateCanvasScalingAvailability()
     }
 
     public override func viewWillDisappear(_ animated: Bool) {
         super.viewWillDisappear(animated)
-        previewView.isScalingEnabled = false
         for state in navigationBackGestureStates {
             state.recognizer.isEnabled = state.wasEnabled
         }
@@ -232,16 +230,11 @@ public final class AudioVideoViewController: UIViewController {
         let isIdle = editor.progress == nil
         updateTimelineControls()
         view.isUserInteractionEnabled = isIdle
-        updateCanvasScalingAvailability()
         if let progress = editor.progress {
             saveProgressView.show(progress: progress)
         } else {
             saveProgressView.hide()
         }
-    }
-
-    private func updateCanvasScalingAvailability() {
-        previewView.isScalingEnabled = tabContainerViewController.isCanvasScalingEnabled && editor.progress == nil && view.window != nil
     }
 
     private func presentVideoPicker() {
@@ -291,7 +284,6 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
     }
 
     func tabContainerViewController(_ controller: TabContainerViewController, didSetting settings: AudioVideoEditingSettings) {
-        updateCanvasScalingAvailability()
         previewView.pausePlayback()
         previewView.volume = settings.volume
         previewView.isMuted = settings.isMuted
@@ -313,7 +305,6 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
     }
 
     func tabContainerViewControllerDidChangeEditingState(_ controller: TabContainerViewController) {
-        updateCanvasScalingAvailability()
         view.layoutIfNeeded()
         updateNavigationBar(animated: true)
     }
@@ -378,7 +369,6 @@ extension AudioVideoViewController: AudioVideoEditorDelegate {
         previewView.isMuted = editor.settings.isMuted
         previewView.playbackRate = editor.settings.speed
         timelineStripView.append(asset: asset, duration: duration, totalDuration: content.duration)
-        timelineStripView.updatePlaybackTime(previewView.currentTime)
         updateTimelineControls()
     }
 

@@ -56,14 +56,8 @@ final class VideoPreviewView: UIView {
 
     internal private(set) var isReady = false {
         didSet {
-            canvasPinchGesture.isEnabled = isScalingEnabled && isReady
+            canvasPinchGesture.isEnabled = isReady
             delegate?.videoPreviewView(self, didChangeReadiness: isReady)
-        }
-    }
-
-    internal var isScalingEnabled = false {
-        didSet {
-            canvasPinchGesture.isEnabled = isScalingEnabled && isReady
         }
     }
 
@@ -198,10 +192,8 @@ final class VideoPreviewView: UIView {
 
     // MARK: - Public Play
 
-    /// 替换预览内容，并尝试保留替换前的播放位置。
+    /// 替换预览内容，并重置到视频开头。
     internal func setContent(_ content: AudioVideoContent) {
-        let previousTime = player.currentTime()
-        
         // 结束旧内容的拖动、暂停播放，并解除旧播放项的状态观察。
         cancelScrubbing()
         player.pause()
@@ -213,16 +205,15 @@ final class VideoPreviewView: UIView {
         item.videoComposition = content.videoComposition
         player.replaceCurrentItem(with: item)
         observeVideoReadiness(of: item)
-        if previousTime.isNumeric {
-            player.seek(to: previousTime, toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
-                guard let self else { return }
-                Task { @MainActor in
-                    self.notifyPlaybackTime(self.currentTime)
-                }
-            }
-        }
         updatePlayButton()
-        notifyPlaybackTime(currentTime)
+        seek(to: 0)
+    }
+
+    /// 暂停播放并精确定位；播放项尚未就绪时保留请求，等待就绪后执行。
+    internal func seek(to seconds: Double) {
+        guard seconds.isFinite, duration.isFinite, duration > 0, player.currentItem != nil else { return }
+        beginScrubbing()
+        endScrubbing(at: seconds)
     }
 
     /// 仅更新画面渲染规则，保留当前播放项、时间和播放状态。
@@ -390,6 +381,9 @@ final class VideoPreviewView: UIView {
                     return
                 }
                 self.isReady = item.status == .readyToPlay
+                if self.isReady {
+                    self.performPendingSeek()
+                }
                 self.updatePlayButton()
             }
         }
@@ -414,7 +408,9 @@ final class VideoPreviewView: UIView {
     }
 
     private func performPendingSeek() {
-        guard !isSeekInProgress, let time = pendingSeekTime else { return }
+        guard !isSeekInProgress, let time = pendingSeekTime, player.currentItem?.status == .readyToPlay else {
+            return
+        }
         pendingSeekTime = nil
         isSeekInProgress = true
         // 回调通过此标识确认自己仍属于当前这轮拖动。
@@ -469,7 +465,7 @@ final class VideoPreviewView: UIView {
 
     @objc
     private func canvasPinchAction(_ gesture: UIPinchGestureRecognizer) {
-        guard isScalingEnabled, isReady else { return }
+        guard isReady else { return }
         switch gesture.state {
         case .began:
             pausePlayback()

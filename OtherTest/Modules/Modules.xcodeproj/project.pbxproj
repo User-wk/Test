@@ -356,11 +356,9 @@
 			children = (
 				5D689670B501336962C18A3B /* Target_AudioVideo.swift */,
 				C42D790E8B4046458EA10012 /* Base */,
-				CEB7AF6230C15CDB00FD3F47 /* Container */,
 				AB8A212D4E7D4C5A914C0022 /* Editor */,
-				CE9B914230BEEF930077EA91 /* AssetPicker */,
-				AB8A212D4E7D4C5A914C0012 /* VideoPreview */,
-				A67D6E4532AA4C05B71D2232 /* TimelineStrip */,
+				CEA262F130D27A4800D67152 /* VideoBasic */,
+				CEB7AF6230C15CDB00FD3F47 /* Container */,
 				CE92FBEF30C69B5400D26546 /* Subs */,
 			);
 			path = AudioVideo;
@@ -402,6 +400,16 @@
 				CE9B915A30BFE5EA0077EA91 /* SceneDelegate.swift */,
 			);
 			path = LifeCycle;
+			sourceTree = "<group>";
+		};
+		CEA262F130D27A4800D67152 /* VideoBasic */ = {
+			isa = PBXGroup;
+			children = (
+				CE9B914230BEEF930077EA91 /* AssetPicker */,
+				AB8A212D4E7D4C5A914C0012 /* VideoPreview */,
+				A67D6E4532AA4C05B71D2232 /* TimelineStrip */,
+			);
+			path = VideoBasic;
 			sourceTree = "<group>";
 		};
 		CEB7AF6230C15CDB00FD3F47 /* Container */ = {
