@@ -90,7 +90,6 @@ final class VideoCanvasViewController: SubContainerViewController {
         slider.minimumValue = AudioVideoEditingSettings.canvasBackgroundBlurRange.lowerBound
         slider.maximumValue = AudioVideoEditingSettings.canvasBackgroundBlurRange.upperBound
         slider.valueFormat = .percentage
-        slider.valueLabelDisplayMode = .always
         slider.addTarget(self, action: #selector(blurSliderTouchDownAction), for: .touchDown)
         slider.addTarget(self, action: #selector(blurSliderValueChangedAction(_:)), for: .valueChanged)
         return slider
@@ -189,6 +188,13 @@ final class VideoCanvasViewController: SubContainerViewController {
 
     // MARK: - Public
 
+    override func updateSelection(settings: AudioVideoEditingSettings) {
+        if self.settings.selectedVideoTrackID != settings.selectedVideoTrackID {
+            isScaleFeedbackArmed = true // 切换片段时重置为 true，是为了让新片段拥有独立的反馈机会
+        }
+        self.settings = settings
+    }
+
     internal func scaleContent(by factor: CGFloat) {
         guard factor.isFinite, factor > 0 else { return }
         let range = AudioVideoEditingSettings.canvasContentScaleRange
@@ -197,6 +203,14 @@ final class VideoCanvasViewController: SubContainerViewController {
         guard scale != previousScale else { return }
         updateScaleFeedback(from: previousScale, to: scale)
         settings.canvasContentScale = scale
+        delegate?.subContainerViewController(self, didSetting: settings)
+    }
+
+    internal func moveContent(by offset: CGPoint) {
+        guard offset.x.isFinite, offset.y.isFinite else { return }
+        let position = CGPoint(x: settings.canvasContentOffset.x + offset.x, y: settings.canvasContentOffset.y + offset.y)
+        guard position.x.isFinite, position.y.isFinite, position != settings.canvasContentOffset else { return }
+        settings.canvasContentOffset = position
         delegate?.subContainerViewController(self, didSetting: settings)
     }
 

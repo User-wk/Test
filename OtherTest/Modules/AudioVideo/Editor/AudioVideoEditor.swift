@@ -8,12 +8,27 @@ import AVFoundation
 import Photos
 import UIKit
 
+struct AudioVideoClipRange {
+    let trackID: CMPersistentTrackID
+    let timeRange: CMTimeRange
+    var start: Double {
+        timeRange.start.seconds
+    }
+    var duration: Double {
+        timeRange.duration.seconds
+    }
+}
+
 struct AudioVideoContent {
     let asset: AVAsset /* 当前编辑时间线的合成素材，实际为 AVComposition */
     let videoComposition: AVVideoComposition /* 合成预览使用的画面渲染规则 */
+    let audioMix: AVAudioMix  /* 音轨的混音规则*/
     let duration: Double /* 当前合成时间线的总时长，单位为秒 */
+
+    let clips: [AudioVideoClipRange]
+    let clipPlaybackSettings: [CMPersistentTrackID: VideoClipPlaybackSettings]
     
-    static let empty = AudioVideoContent(asset: AVComposition(), videoComposition: AVVideoComposition(), duration: 0)
+    static let empty = AudioVideoContent(asset: AVComposition(), videoComposition: AVVideoComposition(), audioMix: AVAudioMix(), duration: 0, clips: [], clipPlaybackSettings: [:])
 }
 
 private enum VideoSaveError: LocalizedError {
@@ -46,6 +61,16 @@ protocol AudioVideoEditorDelegate: AnyObject {
 
 @MainActor
 final class AudioVideoEditor {
+    
+    private struct VideoClip {
+        let asset: AVAsset
+        let duration: CMTime
+        let trackID: CMPersistentTrackID
+        var audioTrackID: CMPersistentTrackID {
+            trackID + 1 // 采用了人为约定的 ID 配对规则；创建片段时，视频轨道 ID 每次递增 2
+        }
+    }
+
     internal weak var delegate: AudioVideoEditorDelegate?
 
     /// 最近一次成功生成的预览内容；导出使用其中的时间线和最新编辑设置重建效果。
@@ -77,9 +102,10 @@ final class AudioVideoEditor {
     /// 合成轨道仍引用这些文件，因此不能在导入成功后立即删除。
     private var temporaryVideoURLs: [URL] = []
 
-    /// 按播放顺序保留源片段的 AVAsset，新片段准备成功后插入开头。
-    /// AVAsset 是媒体的逻辑表示，不能根据对象数量推断底层文件数量或文件格式。
-    private var videoClips: [AVAsset] = []
+    private var videoClips: [VideoClip] = []
+    internal var selectedVideoClipIndex: Int? {
+        videoClips.firstIndex { $0.trackID == settings.selectedVideoTrackID }
+    }
 
     // MARK: - Life Cycle
 
@@ -95,6 +121,22 @@ final class AudioVideoEditor {
     }
 
     // MARK: - Public
+
+    internal func selectVideoClip(at index: Int) -> CMTime? {
+        guard videoClips.indices.contains(index) else { return nil }
+        settings.selectedVideoTrackID = videoClips[index].trackID
+        return content?.clips.first { $0.trackID == videoClips[index].trackID }?.timeRange.start
+    }
+
+    @discardableResult
+    internal func selectVideoClip(atTime seconds: Double) -> Bool {
+        guard seconds.isFinite, let clips = content?.clips, let selectedClip = clips.first(where: { seconds < $0.start + $0.duration }) ?? clips.last else {
+            return false
+        }
+        guard settings.selectedVideoTrackID != selectedClip.trackID else { return false }
+        settings.selectedVideoTrackID = selectedClip.trackID
+        return true
+    }
 
     internal func append(asset: PHAsset) {
         guard progress == nil else {
@@ -122,11 +164,12 @@ final class AudioVideoEditor {
     }
 
     internal func saveToPhotoLibrary() async throws {
-        guard progress == nil, let content else {
+        guard progress == nil, content != nil else {
             throw VideoImportError.invalidVideo
         }
         // 在第一次 await 前固定本次导出的最新设置，不依赖异步预览是否已完成。
         let settings = self.settings
+        let clips = self.videoClips
         let outputURL = FileManager.default.temporaryDirectory.appendingPathComponent("AudioVideo-Edited-\(UUID().uuidString).mp4")
         progress = 0
         defer {
@@ -137,7 +180,7 @@ final class AudioVideoEditor {
         guard authorization == .authorized else {
             throw VideoSaveError.photoLibraryPermissionDenied
         }
-        try await exportEditedVideo(asset: content.asset, settings: settings, to: outputURL)
+        try await exportEditedVideo(clips: clips, settings: settings, to: outputURL)
         updateProgress(0.95)
         try await PHPhotoLibrary.shared().performChanges {
             PHAssetChangeRequest.creationRequestForAssetFromVideo(atFileURL: outputURL)
@@ -148,9 +191,24 @@ final class AudioVideoEditor {
     /// 同步保存编辑设置，预览失败或取消时仍保留用户的最新选择。
     internal func updateSettings(_ settings: AudioVideoEditingSettings) {
         var settings = settings
+        // 选择属于当前界面状态，取消菜单设置时也保留当前片段选择。
+        settings.selectedVideoTrackID = self.settings.selectedVideoTrackID
+        settings.clipPlaybackSettings = settings.clipPlaybackSettings.mapValues { value in
+            var playback = value
+            playback.volume = value.volume.isFinite ? min(max(value.volume, 0), 1) : 1
+            playback.volumeBeforeMuting = value.volumeBeforeMuting.isFinite ? min(max(value.volumeBeforeMuting, 0), 1) : 1
+            playback.speed = value.speed.isFinite ? min(max(value.speed, AudioVideoEditingSettings.minimumPlaybackSpeed), AudioVideoEditingSettings.speedSliderRange.upperBound) : 1
+            return playback
+        }
         let scaleRange = AudioVideoEditingSettings.canvasContentScaleRange
-        let scale = settings.canvasContentScale
-        settings.canvasContentScale = scale.isFinite ? min(max(scale, scaleRange.lowerBound), scaleRange.upperBound) : AudioVideoEditingSettings.defaultCanvasContentScale
+        settings.canvasContentTransforms = settings.canvasContentTransforms.mapValues { value in
+            var transform = value
+            let scale = transform.scale
+            transform.scale = scale.isFinite ? min(max(scale, scaleRange.lowerBound), scaleRange.upperBound) : AudioVideoEditingSettings.defaultCanvasContentScale
+            let offset = transform.offset
+            transform.offset = CGPoint(x: offset.x.isFinite ? offset.x : 0, y: offset.y.isFinite ? offset.y : 0)
+            return transform
+        }
         
         let blurRange = AudioVideoEditingSettings.canvasBackgroundBlurRange
         let blur = settings.canvasBackgroundBlur
@@ -162,24 +220,28 @@ final class AudioVideoEditor {
 
     /// 按当前设置重建预览；过期任务不能覆盖新设置对应的预览内容。
     internal func updateVideoComposition() async throws -> AudioVideoContent {
-        guard let currentContent = content, let composition = currentContent.asset as? AVComposition else {
+        guard let currentContent = content, let currentComposition = currentContent.asset as? AVComposition else {
             throw VideoImportError.invalidVideo
         }
         let settings = self.settings
         let revision = settingsRevision
-        let videoComposition = try await makeVideoComposition(for: composition,
-                                                              background: settings.canvasBackground,
-                                                              backgroundBlur: settings.canvasBackgroundBlur,
-                                                              contentScale: settings.canvasContentScale)
+        let clips = videoClips
+        let speedChanged = clips.contains {
+            (currentContent.clipPlaybackSettings[$0.trackID]?.speed ?? 1) != (settings.clipPlaybackSettings[$0.trackID]?.speed ?? 1)
+        }
+        let composition: AVComposition
+        if speedChanged {
+            composition = try await buildComposition(from: clips, playbackSettings: settings.clipPlaybackSettings)
+        } else {
+            composition = currentComposition
+        }
+        let updatedContent = try await makeContent(for: composition, clips: clips, settings: settings)
         // 如果外部取消了旧的刷新任务，不再提交它的结果
         try Task.checkCancellation()
         
         guard content?.asset === currentContent.asset, settingsRevision == revision else {
             throw CancellationError()
         }
-        let updatedContent = AudioVideoContent(asset: currentContent.asset,
-                                               videoComposition: videoComposition,
-                                               duration: currentContent.duration)
         content = updatedContent
         return updatedContent
     }
@@ -198,67 +260,116 @@ final class AudioVideoEditor {
         delegate?.audioVideoEditor(self, didFailImport: error)
     }
 
+    /// 将已完成拼接和变速的 composition，与画面规则、音量规则和片段时间范围打包。
+    /// 返回的内容供预览和导出共用；这里不再修改 composition 中的片段时长。
+    private func makeContent(for composition: AVComposition, clips: [VideoClip], settings: AudioVideoEditingSettings) async throws -> AudioVideoContent {
+        // 生成画面渲染规则：背景、模糊，以及每个片段独立的缩放和位移
+        let videoComposition = try await buildVideoComposition(for: composition,
+                                                              background: settings.canvasBackground,
+                                                              backgroundBlur: settings.canvasBackgroundBlur,
+                                                              contentTransforms: settings.canvasContentTransforms)
+        // 读取合成素材中的音轨，为每个有声音的片段配置独立的音量参数
+        let audioTracks = try await composition.loadTracks(withMediaType: .audio)
+        let audioMix = AVMutableAudioMix()
+        audioMix.inputParameters = clips.compactMap { clip in
+            // 使用约定的音轨 ID 找到该片段的音轨；无音轨的片段返回 nil，由 compactMap 跳过。
+            guard let track = audioTracks.first(where: { $0.trackID == clip.audioTrackID }) else { return nil }
+            let parameters = AVMutableAudioMixInputParameters(track: track)
+            parameters.setVolume(settings.clipPlaybackSettings[clip.trackID]?.volume ?? 1, at: .zero)
+            return parameters
+        }
+
+        // 按播放顺序记录各段变速后的起点和时长，供时间轴布局、片段选择和点击定位使用。
+        var start = CMTime.zero
+        let ranges = clips.map { clip in
+            let speed = settings.clipPlaybackSettings[clip.trackID]?.speed ?? 1
+            let duration = CMTimeMultiplyByFloat64(clip.duration, multiplier: 1 / Double(speed))
+            let range = AudioVideoClipRange(trackID: clip.trackID, timeRange: CMTimeRange(start: start, duration: duration))
+            // 当前片段的终点，就是下一个片段的起点；保留 CMTime 精度以准确定位片段边界
+            start = CMTimeAdd(start, duration)
+            return range
+        }
+
+        // 同时保留此次内容采用的播放设置快照，后续更新时据此判断是否需要重新构建变速时间线。
+        return AudioVideoContent(asset: composition,
+                                 videoComposition: videoComposition,
+                                 audioMix: audioMix,
+                                 duration: composition.duration.seconds,
+                                 clips: ranges,
+                                 clipPlaybackSettings: settings.clipPlaybackSettings)
+    }
+
+
     /// 按数组顺序拼接各片段的轨道，生成描述完整时间线的合成素材。
-    /// 此处只安排媒体的时间范围和原始方向，统一画布由 makeVideoComposition 配置。
-    private func makeVideoCompositionAsset(from assets: [AVAsset]) async throws -> AVMutableComposition {
-        // AVMutableComposition 记录每段使用哪条源轨道、哪个源时间范围，以及在合成时间线上的位置。
-        // 这些安排仍引用原有媒体数据，只有导出时才按时间线生成新的完整视频文件。
-        // 因此，照片转换和 Live Photo 提取产生的临时文件在编辑期间需要继续保留。
+    private func buildComposition(from clips: [VideoClip], playbackSettings: [CMPersistentTrackID: VideoClipPlaybackSettings]) async throws -> AVMutableComposition {
         let composition = AVMutableComposition()
-        // 下一个片段在合成时间线上的起始时间，随已插入片段的时长累加。
+        // 下一个片段在合成时间线上的起始时间，随已插入片段的时长累加
         var insertionTime = CMTime.zero
-        for (index, asset) in assets.enumerated() {
-            // checkCancellation() 检查当前任务，被取消时抛出 CancellationError，进入外层清理流程。
+        
+        for (index, clip) in clips.enumerated() {
+            let asset = clip.asset
             try Task.checkCancellation()
-            // load(.duration) 使用类型安全的异步属性加载，返回 CMTime，读取失败时抛出错误。
-            // await 允许等待加载时挂起当前任务，避免用同步属性读取等待底层媒体解析。
-            let clipDuration = try await asset.load(.duration)
-            // CMTimeRange 由起始时间和持续时间组成，这里表示源素材从 0 到片段末尾的范围。
-            // CMTime 用 value / timescale 表示秒数，不是直接存储一个浮点秒数。
+            // 使用导入时保存的原始时长，避免对已变速的时间范围再次缩放
+            let clipDuration = clip.duration
+            let speed = playbackSettings[clip.trackID]?.speed ?? 1
+            let outputDuration = CMTimeMultiplyByFloat64(clipDuration, multiplier: 1 / Double(speed))
+            // 当前片段的时长区间
             let timeRange = CMTimeRange(start: .zero, duration: clipDuration)
             // loadTracks 按媒体类型异步返回轨道数组；数组为空表示没有该类型轨道。
-            // addMutableTrack 创建空的目标轨道；传入 Invalid 表示由系统分配合适的轨道 ID。
-            // 源轨道用于读取内容，目标轨道用于安排其在新时间线上的位置，两者不是同一个对象。
             guard let sourceVideoTrack = try await asset.loadTracks(withMediaType: .video).first,
-                  let videoTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
+                  let rebuildVideoTrack = composition.addMutableTrack(withMediaType: .video, preferredTrackID: clip.trackID) else {
                 throw VideoImportError.invalidVideo
             }
             // 每段使用独立的视频轨道，避免一个轨道的方向设置覆盖其他片段。
             // insertTimeRange 的 timeRange 使用源素材坐标，at 使用目标合成时间线坐标。
             // 此处将源片段的完整范围插到 insertionTime，最初保持原始时长和播放速率。
-            try videoTrack.insertTimeRange(timeRange, of: sourceVideoTrack, at: insertionTime)
+            try rebuildVideoTrack.insertTimeRange(timeRange, of: sourceVideoTrack, at: insertionTime)
+            rebuildVideoTrack.scaleTimeRange(CMTimeRange(start: insertionTime, duration: clipDuration), toDuration: outputDuration)
             // preferredTransform 是建议的显示变换，常包含拍摄方向所需的旋转和平移。
             // 复制该值只保留方向信息；后续渲染指令会显式应用变换，不会在这里重编码像素。
-            videoTrack.preferredTransform = try await sourceVideoTrack.load(.preferredTransform)
+            rebuildVideoTrack.preferredTransform = try await sourceVideoTrack.load(.preferredTransform)
+            
             // 无音轨的素材仍可正常导入；有音轨时仅取第一个音轨。
             if let sourceAudioTrack = try await asset.loadTracks(withMediaType: .audio).first,
-               let audioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
-                let audioRange = try await sourceAudioTrack.load(.timeRange)
-                // .timeRange 是音轨在源素材时间线上的有效范围，不保证从 0 开始或覆盖视频全长。
-                // GetIntersection 求它与视频范围的交集，避免插入源音轨不存在的时间段。
+               let rebuiltAudioTrack = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: clip.audioTrackID) {
+                // 此时 ↑ audioTrack还是一个空的音轨
+                let audioRange = try await sourceAudioTrack.load(.timeRange) /* 当前片段的音频区间 */
+                // GetIntersection 求它与当前视频范围的交集，避免插入源音轨不存在的时间段。
                 let availableRange = CMTimeRangeGetIntersection(timeRange, otherRange: audioRange)
                 if availableRange.duration.seconds > 0 {
                     // 保留源音轨的起始偏移，避免将原本延迟出现的声音提前。
-                    // 例如音轨在源素材第 0.2 秒才开始，就插到“片段起点 + 0.2 秒”。
-                    // CMTimeAdd 对媒体时间求和，让不同时间刻度的值仍可参与运算。
-                    try audioTrack.insertTimeRange(availableRange, of: sourceAudioTrack, at: CMTimeAdd(insertionTime, availableRange.start))
+                    // 源音轨的延迟和时长都按该片段的速度换算。
+                    let audioOffset = CMTimeMultiplyByFloat64(availableRange.start, multiplier: 1 / Double(speed))
+                    let audioStart = CMTimeAdd(insertionTime, audioOffset)
+                    let audioDuration = CMTimeMultiplyByFloat64(availableRange.duration, multiplier: 1 / Double(speed))
+                    
+                    try rebuiltAudioTrack.insertTimeRange(availableRange, of: sourceAudioTrack, at: audioStart)
+                    rebuiltAudioTrack.scaleTimeRange(CMTimeRange(start: audioStart, duration: availableRange.duration), toDuration: audioDuration)
                 }
             }
-            insertionTime = CMTimeAdd(insertionTime, clipDuration)
+            insertionTime = CMTimeAdd(insertionTime, outputDuration)
             // 素材获取或编码占前 80%，轨道拼接映射到接下来的 15%。
-            updateProgress(0.8 + Double(index + 1) / Double(assets.count) * 0.15)
+            updateProgress(0.8 + Double(index + 1) / Double(clips.count) * 0.15)
         }
         return composition
     }
 
-    private func makeVideoComposition(for composition: AVComposition, background: VideoCanvasBackground, backgroundBlur: Float, contentScale: CGFloat) async throws -> AVVideoComposition {
+    private func buildVideoComposition(for composition: AVComposition,
+                                      background: VideoCanvasBackground,
+                                      backgroundBlur: Float,
+                                      contentTransforms: [CMPersistentTrackID: VideoCanvasContentTransform]) async throws -> AVVideoComposition {
         var configuration = try await AVVideoComposition.Configuration(for: composition)
         // 获取时间线里所有的视频轨道
         let tracks = try await composition.loadTracks(withMediaType: .video)
         var renderSize = CGSize.zero
         var videoLayers: [CMPersistentTrackID: VideoCanvasLayer] = [:]
-        let effectiveContentScale: CGFloat = contentScale
+        var retimedTrackIDs: Set<CMPersistentTrackID> = []
         for track in tracks {
+            let segments = try await track.load(.segments)
+            if segments.contains(where: { !$0.isEmpty && CMTimeCompare($0.timeMapping.source.duration, $0.timeMapping.target.duration) != 0 }) {
+                retimedTrackIDs.insert(track.trackID)
+            }
+            let contentTransform = contentTransforms[track.trackID] ?? VideoCanvasContentTransform()
             // 获取当前轨道的有效显示尺寸
             guard let format = try await track.load(.formatDescriptions).first else {
                 throw VideoImportError.invalidVideo
@@ -287,11 +398,11 @@ final class AudioVideoEditor {
             // 将当前画面完整放入画布的等比缩放比例；保证缩放后的宽高均不超过画布。
             let fitScale = min(renderSize.width / rect.width, renderSize.height / rect.height)
             // 最终缩放比例；在适配画布的基础上，应用内容缩放设置。
-            let scale = fitScale * effectiveContentScale
-            // 缩放后画面在画布中的水平、垂直偏移；用于将画面居中。
-            let offsetX = (renderSize.width - rect.width * scale) / 2
-            let offsetY = (renderSize.height - rect.height * scale) / 2
-            // 从合成器归一后的显示坐标映射到画布的变换；依次校正方向、消除原点偏移、缩放并居中。
+            let scale = fitScale * contentTransform.scale
+            // 在居中位置上叠加相对于画布宽高的位移，预览和导出共用这个位置。
+            let offsetX = (renderSize.width - rect.width * scale) / 2 + contentTransform.offset.x * renderSize.width
+            let offsetY = (renderSize.height - rect.height * scale) / 2 + contentTransform.offset.y * renderSize.height
+            // 从合成器归一后的显示坐标映射到画布的变换；依次校正方向、消除原点偏移、缩放并定位。
             let transform = preferredTransform
                 .concatenating(CGAffineTransform(translationX: -rect.minX, y: -rect.minY))
                 .concatenating(CGAffineTransform(scaleX: scale, y: scale))
@@ -336,7 +447,9 @@ final class AudioVideoEditor {
                                           layers: layers,
                                           background: background,
                                           backgroundTrackID: backgroundTrackID,
-                                          backgroundBlur: backgroundBlur)
+                                          backgroundBlur: backgroundBlur,
+                                          // 变速片段逐输出帧渲染，避免复用源帧时截短最后一帧的持续时间。
+                                          containsTweening: layers.contains { retimedTrackIDs.contains($0.trackID) })
         }
         return AVVideoComposition(configuration: configuration)
     }
@@ -476,15 +589,25 @@ final class AudioVideoEditor {
                 guard clipDuration.seconds.isFinite, clipDuration.seconds > 0 else {
                     throw VideoImportError.invalidVideo
                 }
-                // 使用临时数组尝试重建，准备失败前不改变已有片段列表和预览内容。
-                let videoClips = [asset] + self.videoClips
-                let composition = try await self.makeVideoCompositionAsset(from: videoClips)
-                let videoComposition = try await self.makeVideoComposition(for: composition, background: self.settings.canvasBackground, backgroundBlur: self.settings.canvasBackgroundBlur, contentScale: self.settings.canvasContentScale)
+                // 奇数 ID 用于视频，相邻的偶数 ID 用于该片段的音轨。
+                let trackID = (self.videoClips.map(\.trackID).max() ?? -1) + 2
+                let clip = VideoClip(asset: asset, duration: clipDuration, trackID: trackID)
+                let videoClips = [clip] + self.videoClips
+                var settings = self.settings
+                settings.selectedVideoTrackID = trackID /* 默认选中新导入的片段 */
+                if case .none = settings.canvasBackground {
+                    settings.canvasContentTransforms[trackID] = VideoCanvasContentTransform()
+                } else {
+                    settings.canvasContentTransforms[trackID] = VideoCanvasContentTransform(scale: AudioVideoEditingSettings.defaultCanvasBackgroundContentScale)
+                }
+                let composition = try await self.buildComposition(from: videoClips, playbackSettings: settings.clipPlaybackSettings)
+                let content = try await self.makeContent(for: composition, clips: videoClips, settings: settings)
                 // 异步准备期间可能收到取消请求，提交状态前再确认一次。
                 try Task.checkCancellation()
-                let content = AudioVideoContent(asset: composition, videoComposition: videoComposition, duration: composition.duration.seconds)
-
+                
                 self.videoClips = videoClips
+                self.settings = settings
+                self.settingsRevision = UUID()
                 if let temporaryURL {
                     self.temporaryVideoURLs.append(temporaryURL)
                 }
@@ -506,41 +629,16 @@ final class AudioVideoEditor {
 
     //MARK: - Export
 
-    /// 以当前编辑时间线为起点，复制合成结构，在副本上应用音量、静音和变速并导出 MP4。
+    /// 按每个片段的最新设置从源素材重建时间线，导出 MP4。
     /// 此方法负责生成新的本地文件；相册写入和输出文件清理由 saveToPhotoLibrary 处理。
-    private func exportEditedVideo(asset: AVAsset, settings: AudioVideoEditingSettings, to outputURL: URL) async throws {
-        let sourceDuration = try await asset.load(.duration)
-        let sourceTimeRange = CMTimeRange(start: .zero, duration: sourceDuration)
-
-        // 输入 asset 来自 content.asset，是完整编辑时间线的 AVComposition。
-        // mutableCopy 复制轨道、片段和时间映射等合成结构；副本仍读取同一批源媒体数据。
-        // 例如只有一个本地 A.mp4 时，原合成与副本都可以引用它，复制结构不会新增一份 A.mp4。
-        // 后续只修改副本的使用规则，保留当前预览和原合成，重复导出也不会叠加上次的效果。
-        guard let composition = asset.mutableCopy() as? AVMutableComposition else {
-            throw VideoImportError.invalidVideo
-        }
-        
-        if settings.isMuted {
-            for audioTrack in composition.tracks(withMediaType: .audio) {
-                composition.removeTrack(audioTrack)
-            }
-        }
-
-        // 在副本中统一缩放视频和保留音频的时间映射，源文件的时长和内容保持不变。
-        // 例如 10 秒素材以 2 倍速导出，副本映射为 5 秒，源素材仍为 10 秒。
-        let outputDuration = CMTimeMultiplyByFloat64(sourceDuration, multiplier: 1.0 / Double(settings.speed))
-        composition.scaleTimeRange(sourceTimeRange, toDuration: outputDuration)
-
+    private func exportEditedVideo(clips: [VideoClip], settings: AudioVideoEditingSettings, to outputURL: URL) async throws {
+        // 从源片段重建，避免对已变速的预览时间线重复应用速度。
+        let composition = try await buildComposition(from: clips, playbackSettings: settings.clipPlaybackSettings)
+        let content = try await makeContent(for: composition, clips: clips, settings: settings)
         let exporter = AVAssetExportSession(asset: composition, presetName: AVAssetExportPresetHighestQuality)!
-        // 变速后时段范围已经改变，需要基于缩放后的时间线重新生成渲染指令。
-        exporter.videoComposition = try await makeVideoComposition(for: composition, background: settings.canvasBackground, backgroundBlur: settings.canvasBackgroundBlur, contentScale: settings.canvasContentScale)
-        let audioMix = AVMutableAudioMix()
-        audioMix.inputParameters = composition.tracks(withMediaType: .audio).map { track in
-            let parameters = AVMutableAudioMixInputParameters(track: track)
-            parameters.setVolume(settings.volume, at: .zero)
-            return parameters
-        }
-        exporter.audioMix = audioMix
+        exporter.timeRange = CMTimeRange(start: .zero, duration: composition.duration)
+        exporter.videoComposition = content.videoComposition
+        exporter.audioMix = content.audioMix
         
         let progressTask = Task { @MainActor [weak self] in
             for await state in exporter.states(updateInterval: 0.1) {

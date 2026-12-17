@@ -39,7 +39,7 @@ final class VideoCanvasInstruction: NSObject, AVVideoCompositionInstructionProto
 
     let enablePostProcessing = true
 
-    let containsTweening = false
+    let containsTweening: Bool
     
     var requiredSourceTrackIDs: [NSValue]? {
         layers.map { NSNumber(value: $0.trackID) }
@@ -49,12 +49,13 @@ final class VideoCanvasInstruction: NSObject, AVVideoCompositionInstructionProto
     
     //MARK: - init
 
-    init(timeRange: CMTimeRange, layers: [VideoCanvasLayer], background: VideoCanvasBackground, backgroundTrackID: CMPersistentTrackID?, backgroundBlur: Float) {
+    init(timeRange: CMTimeRange, layers: [VideoCanvasLayer], background: VideoCanvasBackground, backgroundTrackID: CMPersistentTrackID?, backgroundBlur: Float, containsTweening: Bool = false) {
         self.timeRange = timeRange
         self.layers = layers
         self.background = background
         self.backgroundTrackID = backgroundTrackID
         self.backgroundBlur = backgroundBlur
+        self.containsTweening = containsTweening
         super.init()
     }
 }

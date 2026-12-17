@@ -48,6 +48,8 @@ protocol VideoPreviewViewDelegate: AnyObject {
     func videoPreviewView(_ previewView: VideoPreviewView, didChangeFullscreen isFullscreen: Bool)
     /// 识别到缩放手势，外部处理
     func videoPreviewView(_ previewView: VideoPreviewView, didScaleBy factor: CGFloat)
+    /// 通知外部视频内容的平移增量，以显示画布的宽高为单位。
+    func videoPreviewView(_ previewView: VideoPreviewView, didMoveBy offset: CGPoint)
 }
 
 final class VideoPreviewView: UIView {
@@ -57,6 +59,7 @@ final class VideoPreviewView: UIView {
     internal private(set) var isReady = false {
         didSet {
             canvasPinchGesture.isEnabled = isReady
+            canvasPanGesture.isEnabled = isReady
             delegate?.videoPreviewView(self, didChangeReadiness: isReady)
         }
     }
@@ -114,6 +117,13 @@ final class VideoPreviewView: UIView {
         return gesture
     }()
     
+    private lazy var canvasPanGesture: UIPanGestureRecognizer = {
+        let gesture = UIPanGestureRecognizer(target: self, action: #selector(canvasPanAction(_:)))
+        gesture.maximumNumberOfTouches = 1
+        gesture.isEnabled = false
+        return gesture
+    }()
+
     private lazy var player: AVPlayer = {
         let player = AVPlayer()
         player.actionAtItemEnd = .pause
@@ -128,6 +138,7 @@ final class VideoPreviewView: UIView {
         playerContainerView.playerLayer.videoGravity = .resizeAspect
         
         playerContainerView.addGestureRecognizer(canvasPinchGesture)
+        playerContainerView.addGestureRecognizer(canvasPanGesture)
         return playerContainerView
     }()
 
@@ -192,8 +203,8 @@ final class VideoPreviewView: UIView {
 
     // MARK: - Public Play
 
-    /// 替换预览内容，并重置到视频开头。
-    internal func setContent(_ content: AudioVideoContent) {
+    /// 替换预览内容并定位到指定时间，默认从开头开始。
+    internal func setContent(_ content: AudioVideoContent, at seconds: Double = 0) {
         // 结束旧内容的拖动、暂停播放，并解除旧播放项的状态观察。
         cancelScrubbing()
         player.pause()
@@ -203,23 +214,49 @@ final class VideoPreviewView: UIView {
         isReady = false
         let item = AVPlayerItem(asset: content.asset)
         item.videoComposition = content.videoComposition
+        item.audioMix = content.audioMix
+        player.defaultRate = 1
+        player.volume = 1
+        player.isMuted = false
         player.replaceCurrentItem(with: item)
         observeVideoReadiness(of: item)
         updatePlayButton()
-        seek(to: 0)
+        let target = seconds >= duration ? max(0, duration - content.videoComposition.frameDuration.seconds) : seconds
+        seek(to: target)
+    }
+
+    internal func updateContent(_ content: AudioVideoContent, at seconds: Double) {
+        guard let item = player.currentItem, item.asset === content.asset else {
+            setContent(content, at: seconds)
+            return
+        }
+        item.audioMix = content.audioMix
+        updateVideoComposition(content.videoComposition)
     }
 
     /// 暂停播放并精确定位；播放项尚未就绪时保留请求，等待就绪后执行。
     internal func seek(to seconds: Double) {
-        guard seconds.isFinite, duration.isFinite, duration > 0, player.currentItem != nil else { return }
-        beginScrubbing()
-        endScrubbing(at: seconds)
+        guard seconds.isFinite else { return }
+        seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000_000_000))
     }
 
-    /// 仅更新画面渲染规则，保留当前播放项、时间和播放状态。
+    internal func seek(to time: CMTime) {
+        guard time.isNumeric, duration.isFinite, duration > 0, player.currentItem != nil else { return }
+        beginScrubbing()
+        endScrubbing(at: time)
+    }
+
+    /// 更新画面渲染规则；播放已结束时定位到最后一个有效合成帧以刷新画面。
     internal func updateVideoComposition(_ videoComposition: AVVideoComposition) {
         guard let item = player.currentItem else { return }
         item.videoComposition = videoComposition
+        
+        let time = player.currentTime()
+        guard time.isNumeric, item.duration.isNumeric, CMTimeCompare(time, item.duration) >= 0 else {
+            return
+        }
+        let lastFrameTime = CMTimeMaximum(.zero, CMTimeSubtract(item.duration, videoComposition.frameDuration))
+        seek(to: lastFrameTime.seconds)
     }
 
     internal func startPlaybackUpdates() {
@@ -274,11 +311,16 @@ final class VideoPreviewView: UIView {
     }
 
     internal func endScrubbing(at seconds: Double) {
+        guard seconds.isFinite else { return }
+        endScrubbing(at: CMTime(seconds: seconds, preferredTimescale: 1_000_000_000))
+    }
+
+    private func endScrubbing(at time: CMTime) {
         guard !isFinishingScrub else { return }
         pendingScrubTime = nil
         isFinishingScrub = true
-        updateProgress(at: seconds)
-        requestSeek(to: seconds)
+        updateProgress(at: time.seconds)
+        requestSeek(to: time)
     }
     
     /// 取消当前拖动及其未完成的定位请求，清除恢复播放的意图。
@@ -402,8 +444,15 @@ final class VideoPreviewView: UIView {
     /// 将目标时间限制在内容时长内，并提交最新的定位请求。
     private func requestSeek(to seconds: Double) {
         guard seconds.isFinite, duration.isFinite, duration > 0 else { return }
-        // 用 600 作为时间刻度；连续请求只保留最新目标，避免积压过时位置。
-        pendingSeekTime = CMTime(seconds: min(max(0, seconds), duration), preferredTimescale: 600)
+        requestSeek(to: CMTime(seconds: seconds, preferredTimescale: 1_000_000_000))
+    }
+
+    private func requestSeek(to time: CMTime) {
+        guard time.isNumeric, duration.isFinite, duration > 0 else { return }
+        let itemDuration = player.currentItem?.duration ?? .invalid
+        let end = itemDuration.isNumeric ? itemDuration : CMTime(seconds: duration, preferredTimescale: 1_000_000_000)
+        // 保留片段边界原有的时间精度，避免舍入后落到前一个片段。
+        pendingSeekTime = CMTimeMinimum(CMTimeMaximum(time, .zero), end)
         performPendingSeek()
     }
 
@@ -474,6 +523,29 @@ final class VideoPreviewView: UIView {
             gesture.scale = 1
             guard factor.isFinite, factor > 0 else { return }
             delegate?.videoPreviewView(self, didScaleBy: factor)
+        default:
+            break
+        }
+    }
+
+    @objc
+    private func canvasPanAction(_ gesture: UIPanGestureRecognizer) {
+        guard isReady else { return }
+        switch gesture.state {
+        case .began:
+            pausePlayback()
+            gesture.setTranslation(.zero, in: playerContainerView)
+        case .changed, .ended:
+            let translation = gesture.translation(in: playerContainerView)
+            gesture.setTranslation(.zero, in: playerContainerView)
+            // videoRect 排除了等比适配留下的留白，只按实际显示的画布计算位移。
+            let videoRect = playerContainerView.playerLayer.videoRect
+            guard videoRect.width.isFinite, videoRect.height.isFinite, videoRect.width > 0, videoRect.height > 0,
+                  translation.x.isFinite, translation.y.isFinite else {
+                return
+            }
+            let offset = CGPoint(x: translation.x / videoRect.width, y: translation.y / videoRect.height)
+            delegate?.videoPreviewView(self, didMoveBy: offset)
         default:
             break
         }

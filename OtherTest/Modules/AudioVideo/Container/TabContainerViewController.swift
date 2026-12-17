@@ -89,6 +89,14 @@ final class TabContainerViewController: UIViewController {
         (currentMenu as? VideoCanvasViewController)?.scaleContent(by: factor)
     }
 
+    internal func moveCanvasContent(by offset: CGPoint) {
+        (currentMenu as? VideoCanvasViewController)?.moveContent(by: offset)
+    }
+
+    internal func updateClipSelection() {
+        currentMenu?.updateSelection(settings: editor.settings)
+    }
+
     // MARK: - Private
 
     private func showSubMenu(_ tool: Tool) {

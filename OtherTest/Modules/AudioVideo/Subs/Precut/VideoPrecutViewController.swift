@@ -100,6 +100,7 @@ final class VideoPrecutViewController: SubContainerViewController {
         let slider = VideoSlider()
         slider.addTarget(self, action: #selector(sliderTouchDownAction), for: .touchDown)
         slider.addTarget(self, action: #selector(sliderValueChangedAction(_:)), for: .valueChanged)
+        slider.addTarget(self, action: #selector(sliderTouchUpAction(_:)), for: [.touchUpInside, .touchUpOutside])
         slider.minimumValueImageAction = { [weak self] in
             self?.sliderMinimumImageAction()
         }
@@ -119,6 +120,18 @@ final class VideoPrecutViewController: SubContainerViewController {
     }
 
     // MARK: - Overrides
+
+    override func updateSelection(settings: AudioVideoEditingSettings) {
+        self.settings = settings
+        guard isViewLoaded, let selectedTool else { return }
+        switch selectedTool {
+        case .volume:
+            slider.value = settings.volume
+        case .speed:
+            slider.value = settings.speedSliderValue
+        }
+        updateSliderMinimumImage()
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -222,6 +235,8 @@ final class VideoPrecutViewController: SubContainerViewController {
     }
 
     private func preview(_ settings: AudioVideoEditingSettings) {
+        var settings = settings
+        settings.selectedVideoTrackID = self.settings.selectedVideoTrackID
         self.settings = settings
         delegate?.subContainerViewController(self, didSetting: settings)
     }
@@ -264,10 +279,7 @@ final class VideoPrecutViewController: SubContainerViewController {
 
     // MARK: - Action
 
-    @objc
-    private func sliderTouchDownAction() {
-        delegate?.subContainerViewControllerDidBeginAdjusting(self)
-    }
+
 
     private func sliderMinimumImageAction() {
         guard selectedTool == .volume else { return }
@@ -287,6 +299,11 @@ final class VideoPrecutViewController: SubContainerViewController {
     private func confirmButtonAction() {
         finishEditing(isConfirmed: true)
     }
+    
+    @objc
+    private func sliderTouchDownAction() {
+        delegate?.subContainerViewControllerDidBeginAdjusting(self)
+    }
 
     @objc
     private func sliderValueChangedAction(_ sender: VideoSlider) {
@@ -298,7 +315,17 @@ final class VideoPrecutViewController: SubContainerViewController {
         case .speed:
             settings.speedSliderValue = sender.value
         }
+        self.settings = settings
         updateSliderMinimumImage()
+        if selectedTool == .volume {
+            preview(settings)
+        }
+    }
+    
+    @objc
+    private func sliderTouchUpAction(_ sender: VideoSlider) {
+        guard selectedTool == .speed else { return }
+        settings.speedSliderValue = sender.value
         preview(settings)
     }
 }

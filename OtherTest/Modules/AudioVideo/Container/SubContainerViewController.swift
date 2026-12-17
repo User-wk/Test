@@ -23,6 +23,8 @@ class SubContainerViewController: UIViewController {
         100
     }
 
+    internal func updateSelection(settings: AudioVideoEditingSettings) {}
+
     required init(settings: AudioVideoEditingSettings) {
         super.init(nibName: nil, bundle: nil)
         self.view.backgroundColor = UIColor.darkGray

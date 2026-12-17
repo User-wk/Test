@@ -14,6 +14,7 @@ protocol TimelineStripViewDelegate: AnyObject {
     func timelineStripView(_ stripView: TimelineStripView, didScrubTo seconds: Double)
     func timelineStripView(_ stripView: TimelineStripView, didEndScrubbingAt seconds: Double)
     func timelineStripViewDidRequestAddAsset(_ stripView: TimelineStripView)
+    func timelineStripView(_ stripView: TimelineStripView, didSelectVideoClipAt index: Int)
 }
 
 final class TimelineStripView: UIView {
@@ -31,6 +32,9 @@ final class TimelineStripView: UIView {
     private var thumbnailGenerators: [AVAssetImageGenerator] = []
 
     private var videoStripWidth: CGFloat = 0
+
+    private var videoClipDurations: [Double] = []
+
     private let videoStripThumbnailWidth: CGFloat = 50
     private let videoStripItemSpacing: CGFloat = 0
     private let addButtonSize: CGFloat = 44
@@ -141,6 +145,7 @@ final class TimelineStripView: UIView {
             imageViews.append(itemView.imageView)
         }
         videoStripsStackView.insertArrangedSubview(videoStripStackView, at: 0)
+        selectVideoClip(at: 0)
         videoStripWidth += clipWidth
         generateThumbnails(for: asset, at: thumbnailTimes, imageViews: imageViews)
         setNeedsLayout()
@@ -157,9 +162,46 @@ final class TimelineStripView: UIView {
         }
     }
 
-    internal func updateControls(isReady: Bool, isAddEnabled: Bool) {
-        let hidden = !isReady || videoStripWidth <= 0
-        videoCursorView.isHidden = hidden
+    internal func selectVideoClip(at index: Int?) {
+        selectedVideoStripStackView?.layer.borderWidth = 0
+        selectedVideoStripStackView = nil
+        guard let index, videoStripsStackView.arrangedSubviews.indices.contains(index),
+              let stack = videoStripsStackView.arrangedSubviews[index] as? UIStackView else {
+            return
+        }
+        selectedVideoStripStackView = stack
+        stack.layer.borderWidth = 2
+    }
+    
+    // 片段变速后，根据新的时长，更新它在时间轴上占据的宽度
+    internal func updateClipDurations(_ durations: [Double], totalDuration: Double) {
+        guard durations.count == videoStripsStackView.arrangedSubviews.count else { return }
+        guard durations != videoClipDurations || totalDuration != duration else { return }
+        videoClipDurations = durations
+        duration = totalDuration
+        videoStripWidth = 0
+        for (view, clipDuration) in zip(videoStripsStackView.arrangedSubviews, videoClipDurations) {
+            guard let stack = view as? UIStackView, !stack.arrangedSubviews.isEmpty else {
+                continue
+            }
+            let clipWidth = CGFloat(clipDuration) * videoStripThumbnailWidth / 2
+            let itemWidth = clipWidth / CGFloat(stack.arrangedSubviews.count)
+            for item in stack.arrangedSubviews {
+                item.snp.updateConstraints { make in
+                    make.width.equalTo(itemWidth)
+                }
+            }
+            videoStripWidth += clipWidth
+        }
+        setNeedsLayout()
+        layoutIfNeeded()
+        updateVideoStripInsets()
+        scrollVideoStrip(to: currentTime)
+    }
+
+    internal func updateControls(isAddEnabled: Bool) {
+        // 游标属于编辑时间线，播放器因变速重新准备时也应保留。
+        videoCursorView.isHidden = videoStripWidth <= 0
         addButton.isEnabled = isAddEnabled
     }
 
@@ -342,11 +384,15 @@ final class TimelineStripView: UIView {
 
     @objc
     private func videoStripSelectionButtonAction(_ gesture: UITapGestureRecognizer) {
-        guard let stack = gesture.view as? UIStackView else { return }
-        let wasSelected = selectedVideoStripStackView === stack
-        selectedVideoStripStackView?.layer.borderWidth = 0
-        selectedVideoStripStackView = wasSelected ? nil : stack
-        stack.layer.borderWidth = wasSelected ? 0 : 2
+        guard let stack = gesture.view as? UIStackView,
+              let index = videoStripsStackView.arrangedSubviews.firstIndex(of: stack) else {
+            return
+        }
+        // 手动选择接管定位，结束旧的拖动或惯性滚动。
+        isScrubbing = false
+        videoStripScrollView.setContentOffset(videoStripScrollView.contentOffset, animated: false)
+        selectVideoClip(at: index)
+        delegate?.timelineStripView(self, didSelectVideoClipAt: index)
     }
 }
 

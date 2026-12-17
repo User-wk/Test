@@ -223,7 +223,13 @@ public final class AudioVideoViewController: UIViewController {
     }
 
     private func updateTimelineControls() {
-        timelineStripView.updateControls(isReady: previewView.isReady, isAddEnabled: editor.progress == nil)
+        timelineStripView.updateControls(isAddEnabled: editor.progress == nil)
+    }
+
+    private func updateSelectedVideoClip(at seconds: Double) {
+        guard editor.selectVideoClip(atTime: seconds) else { return }
+        timelineStripView.selectVideoClip(at: editor.selectedVideoClipIndex)
+        tabContainerViewController.updateClipSelection()
     }
 
     private func updateEditingState() {
@@ -285,9 +291,6 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
 
     func tabContainerViewController(_ controller: TabContainerViewController, didSetting settings: AudioVideoEditingSettings) {
         previewView.pausePlayback()
-        previewView.volume = settings.volume
-        previewView.isMuted = settings.isMuted
-        previewView.playbackRate = settings.speed
 
         canvasUpdateTask?.cancel()
         canvasUpdateTask = Task { @MainActor [weak self] in
@@ -295,11 +298,16 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
             do {
                 let content = try await self.editor.updateVideoComposition()
                 try Task.checkCancellation()
-                self.previewView.updateVideoComposition(content.videoComposition)
+                let time = self.previewView.currentTime
+                self.timelineStripView.updateClipDurations(content.clips.map(\.duration), totalDuration: content.duration)
+                self.timelineStripView.updatePlaybackTime(time)
+                self.previewView.updateContent(content, at: time)
+                self.updateSelectedVideoClip(at: time)
+                self.tabContainerViewController.updateClipSelection()
             } catch is CancellationError {
                 // 新设置已到来，忽略被取消的旧任务。
             } catch {
-                VideoAlert.showAlert(title: "画布更新失败", message: error.localizedDescription)
+                VideoAlert.showAlert(title: "预览更新失败", message: error.localizedDescription)
             }
         }
     }
@@ -317,8 +325,13 @@ extension AudioVideoViewController: VideoPreviewViewDelegate {
         tabContainerViewController.scaleCanvasContent(by: factor)
     }
 
+    func videoPreviewView(_ previewView: VideoPreviewView, didMoveBy offset: CGPoint) {
+        tabContainerViewController.moveCanvasContent(by: offset)
+    }
+
     func videoPreviewView(_ previewView: VideoPreviewView, didUpdateTime seconds: Double) {
         timelineStripView.updatePlaybackTime(seconds)
+        updateSelectedVideoClip(at: seconds)
     }
 
     func videoPreviewView(_ previewView: VideoPreviewView, didChangeReadiness isReady: Bool) {
@@ -344,11 +357,19 @@ extension AudioVideoViewController: TimelineStripViewDelegate {
     }
 
     func timelineStripView(_ stripView: TimelineStripView, didScrubTo seconds: Double) {
+        updateSelectedVideoClip(at: seconds)
         previewView.scrub(to: seconds)
     }
 
     func timelineStripView(_ stripView: TimelineStripView, didEndScrubbingAt seconds: Double) {
+        updateSelectedVideoClip(at: seconds)
         previewView.endScrubbing(at: seconds)
+    }
+
+    func timelineStripView(_ stripView: TimelineStripView, didSelectVideoClipAt index: Int) {
+        guard let startTime = editor.selectVideoClip(at: index) else { return }
+        tabContainerViewController.updateClipSelection()
+        previewView.seek(to: startTime)
     }
 
     func timelineStripViewDidRequestAddAsset(_ stripView: TimelineStripView) {
@@ -365,10 +386,9 @@ extension AudioVideoViewController: AudioVideoEditorDelegate {
 
     func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
         previewView.setContent(content)
-        previewView.volume = editor.settings.volume
-        previewView.isMuted = editor.settings.isMuted
-        previewView.playbackRate = editor.settings.speed
         timelineStripView.append(asset: asset, duration: duration, totalDuration: content.duration)
+        timelineStripView.updateClipDurations(content.clips.map(\.duration), totalDuration: content.duration)
+        tabContainerViewController.updateClipSelection()
         updateTimelineControls()
     }
 
