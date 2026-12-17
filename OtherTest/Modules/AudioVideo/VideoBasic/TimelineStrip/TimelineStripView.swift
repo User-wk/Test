@@ -126,7 +126,7 @@ final class TimelineStripView: UIView {
 
     // MARK: - Public
 
-    internal func append(asset: AVAsset, duration clipDuration: Double, totalDuration: Double) {
+    internal func insert(asset: AVAsset, duration clipDuration: Double, totalDuration: Double) {
         duration = totalDuration
         currentTime = 0
         let videoStripStackView = makeVideoStripStackView()

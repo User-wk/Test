@@ -11,7 +11,7 @@ import UIKit
 
 public final class AudioVideoViewController: UIViewController {
 
-    private let initialClip: (asset: AVAsset, duration: Double)
+    private let initialClips: [(asset: AVAsset, duration: Double)]
 
     private let fullscreenOrientation: UIInterfaceOrientation
 
@@ -57,9 +57,9 @@ public final class AudioVideoViewController: UIViewController {
 
     // MARK: - Life Cycle
 
-    internal init(editor: AudioVideoEditor, asset: AVAsset, duration: Double) {
+    internal init(editor: AudioVideoEditor, clips: [(asset: AVAsset, duration: Double)]) {
         self.editor = editor
-        initialClip = (asset, duration)
+        initialClips = clips
         // 初始画布采用首段素材校正拍摄方向后的尺寸，后续追加素材不改变全屏方向。
         let initialSize = editor.content?.videoComposition.renderSize ?? .zero
         fullscreenOrientation = initialSize.width > initialSize.height ? .landscapeRight : .portrait
@@ -86,9 +86,9 @@ public final class AudioVideoViewController: UIViewController {
         super.viewDidLoad()
         installUI()
         makeConstraints()
-        editor.delegate = self
+        editor.saveDelegate = self
         if let content = editor.content {
-            audioVideoEditor(editor, didAppend: initialClip.asset, duration: initialClip.duration, content: content)
+            appendClips(initialClips, content: content)
         }
     }
 
@@ -215,6 +215,16 @@ public final class AudioVideoViewController: UIViewController {
         timelineStripView.updateControls(isAddEnabled: editor.progress == nil)
     }
 
+    private func appendClips(_ clips: [(asset: AVAsset, duration: Double)], content: AudioVideoContent) {
+        previewView.replaceContent(content)
+        for clip in clips.reversed() {
+            timelineStripView.insert(asset: clip.asset, duration: clip.duration, totalDuration: content.duration)
+        }
+        timelineStripView.updateStripsWidthWith(content: content)
+        tabContainerViewController.updateClipSelection()
+        updateTimelineControls()
+    }
+
     private func updateSelectedVideoClip(at seconds: Double) {
         guard editor.selectVideoClip(atTime: seconds) else { return }
         timelineStripView.selectVideoClip(at: editor.selectedVideoClipIndex)
@@ -233,14 +243,13 @@ public final class AudioVideoViewController: UIViewController {
     }
 
     private func presentVideoPicker() {
-        guard editor.progress == nil,
-              presentedViewController == nil else {
+        guard editor.progress == nil, presentedViewController == nil else {
             return
         }
         let picker = AssetPickerViewController(editor: editor)
-        picker.onImport = { [weak self, weak picker] editor, asset, duration, content in
+        picker.onImport = { [weak self, weak picker] editor, clips, content in
             guard let self else { return }
-            self.audioVideoEditor(editor, didAppend: asset, duration: duration, content: content)
+            self.appendClips(clips, content: content)
             picker?.dismiss(animated: true)
         }
         picker.navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .cancel, target: self, action: #selector(cancelVideoPickerAction))
@@ -378,22 +387,10 @@ extension AudioVideoViewController: TimelineStripViewDelegate {
     }
 }
 
-// MARK: - AudioVideoEditorDelegate
-extension AudioVideoViewController: AudioVideoEditorDelegate {
+// MARK: - AudioVideoEditorSaveDelegate
+extension AudioVideoViewController: AudioVideoEditorSaveDelegate {
 
-    func audioVideoEditorDidChangeState(_ editor: AudioVideoEditor) {
+    func audioVideoEditorDidChangeSaveState(_ editor: AudioVideoEditor) {
         updateEditingState()
-    }
-
-    func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
-        previewView.replaceContent(content)
-        timelineStripView.append(asset: asset, duration: duration, totalDuration: content.duration)
-        timelineStripView.updateStripsWidthWith(content: content)
-        tabContainerViewController.updateClipSelection()
-        updateTimelineControls()
-    }
-
-    func audioVideoEditor(_ editor: AudioVideoEditor, didFailImport error: Error) {
-        VideoAlert.showAlert(title: "添加失败", message: error.localizedDescription)
     }
 }

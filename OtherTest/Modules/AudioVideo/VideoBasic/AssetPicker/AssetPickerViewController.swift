@@ -47,11 +47,9 @@ enum AssetPickerFilter: Int, CaseIterable {
 
 public final class AssetPickerViewController: UIViewController {
 
-    internal var onImport: ((AudioVideoEditor, AVAsset, Double, AudioVideoContent) -> Void)?
+    internal var onImport: ((AudioVideoEditor, [(asset: AVAsset, duration: Double)], AudioVideoContent) -> Void)?
 
     private var editor: AudioVideoEditor
-
-    private weak var previousEditorDelegate: AudioVideoEditorDelegate?
 
     private let progressView = CircularProgressView()
 
@@ -74,6 +72,11 @@ public final class AssetPickerViewController: UIViewController {
     private let imageManager = PHCachingImageManager()
 
     private weak var previewController: AssetPreviewViewController?
+
+    private var selectedAssets: [PHAsset] = []
+    private var selectedAssetIdentifiers: Set<String> = []
+
+    private var isImporting = false
 
     private lazy var filterControl: UISegmentedControl = {
         let control = UISegmentedControl(items: filters.map(\.title))
@@ -121,6 +124,46 @@ public final class AssetPickerViewController: UIViewController {
         button.addTarget(self, action: #selector(permissionButtonAction), for: .touchUpInside)
         return button
     }()
+    
+    private lazy var bottomBar: UIView = {
+        let view = UIView()
+        view.backgroundColor = .secondarySystemBackground
+        return view
+    }()
+
+    private lazy var selectionCountLabel: UILabel = {
+        let label = UILabel()
+        label.font = .systemFont(ofSize: 15, weight: .medium)
+        label.text = "已选择 0 项"
+        return label
+    }()
+
+    private lazy var nextButton: UIButton = {
+        let button = UIButton(type: .system)
+        var configuration = UIButton.Configuration.filled()
+        configuration.title = "Next"
+        configuration.cornerStyle = .capsule
+        button.configuration = configuration
+        button.isEnabled = false
+        button.addTarget(self, action: #selector(nextButtonAction), for: .touchUpInside)
+        return button
+    }()
+
+    private lazy var selectedCollectionView: UICollectionView = {
+        let layout = UICollectionViewFlowLayout()
+        layout.scrollDirection = .horizontal
+        layout.itemSize = CGSize(width: 60, height: 60)
+        layout.minimumLineSpacing = 8
+        layout.sectionInset = UIEdgeInsets(top: 0, left: 12, bottom: 0, right: 12)
+        let collectionView = UICollectionView(frame: .zero, collectionViewLayout: layout)
+        collectionView.backgroundColor = .clear
+        collectionView.showsHorizontalScrollIndicator = false
+        collectionView.contentInsetAdjustmentBehavior = .never
+        collectionView.dataSource = self
+        collectionView.delegate = self
+        collectionView.register(AssetPickerCell.self, forCellWithReuseIdentifier: AssetPickerCell.reuseIdentifier)
+        return collectionView
+    }()
 
     // MARK: - Life Cycle
 
@@ -132,6 +175,7 @@ public final class AssetPickerViewController: UIViewController {
         self.editor = editor
         self.filters = AssetPickerFilter.allCases
         super.init(nibName: nil, bundle: nil)
+        editor.importDelegate = self
     }
 
     public required init?(coder: NSCoder) {
@@ -173,7 +217,8 @@ public final class AssetPickerViewController: UIViewController {
         title = "选择素材"
         view.backgroundColor = .systemBackground
         navigationItem.largeTitleDisplayMode = .never
-        [filterControl, scrollView, permissionButton, progressView].forEach(view.addSubview)
+        [filterControl, scrollView, permissionButton, bottomBar, progressView].forEach(view.addSubview)
+        [selectedCollectionView, selectionCountLabel, nextButton].forEach(bottomBar.addSubview)
         collectionViews.values.forEach(scrollView.addSubview)
     }
 
@@ -192,8 +237,29 @@ public final class AssetPickerViewController: UIViewController {
             make.height.equalTo(36)
         }
         scrollView.snp.makeConstraints { make in
-            make.top.equalTo(filterControl.snp.bottom).offset(8)
-            make.leading.trailing.bottom.equalTo(view.safeAreaLayoutGuide)
+            make.top.equalTo(permissionButton.snp.bottom).offset(8)
+            make.leading.trailing.equalTo(view.safeAreaLayoutGuide)
+            make.bottom.equalTo(bottomBar.snp.top)
+        }
+        bottomBar.snp.makeConstraints { make in
+            make.leading.trailing.bottom.equalToSuperview()
+        }
+        selectedCollectionView.snp.makeConstraints { make in
+            make.top.equalToSuperview().offset(12)
+            make.leading.trailing.equalToSuperview()
+            make.height.equalTo(0)
+        }
+        selectionCountLabel.snp.makeConstraints { make in
+            make.leading.equalTo(view.safeAreaLayoutGuide).offset(16)
+            make.centerY.equalTo(nextButton)
+            make.trailing.lessThanOrEqualTo(nextButton.snp.leading).offset(-12)
+        }
+        nextButton.snp.makeConstraints { make in
+            make.top.equalTo(selectedCollectionView.snp.bottom).offset(12)
+            make.trailing.equalTo(view.safeAreaLayoutGuide).inset(16)
+            make.bottom.equalTo(view.safeAreaLayoutGuide).inset(12)
+            make.width.greaterThanOrEqualTo(100)
+            make.height.equalTo(44)
         }
 
         var previousCollectionView: UICollectionView?
@@ -271,6 +337,8 @@ public final class AssetPickerViewController: UIViewController {
     private func showAuthorizationMessage(_ message: String) {
         imageManager.stopCachingImagesForAllAssets()
         assetsByFilter.removeAll()
+        selectedAssets.removeAll()
+        updateSelection()
         for filter in filters {
             collectionViews[filter]?.reloadData()
             messageLabels[filter]?.text = message
@@ -299,26 +367,94 @@ public final class AssetPickerViewController: UIViewController {
         return CGSize(width: side, height: side)
     }
 
-    private func importAsset(_ asset: PHAsset) {
-        guard editor.progress == nil, progressView.isHidden else { return }
-        previousEditorDelegate = editor.delegate
-        editor.delegate = self
-        editor.insert(asset: asset)
+    private func toggleSelection(for asset: PHAsset) {
+        guard !isImporting else { return }
+        if let index = selectedAssets.firstIndex(where: { $0.localIdentifier == asset.localIdentifier }) {
+            selectedAssets.remove(at: index)
+        } else {
+            selectedAssets.append(asset)
+        }
+        updateSelection()
+        if !selectedAssets.isEmpty {
+            selectedCollectionView.scrollToItem(at: IndexPath(item: selectedAssets.count - 1, section: 0), at: .right, animated: true)
+        }
     }
 
-    private func finishImport(completion: @escaping () -> Void) {
+    private func removeSelection(for asset: PHAsset) {
+        guard !isImporting,
+              let index = selectedAssets.firstIndex(where: { $0.localIdentifier == asset.localIdentifier }) else {
+            return
+        }
+        selectedAssets.remove(at: index)
+        updateSelection()
+    }
+
+    private func updateSelection() {
+        selectedAssetIdentifiers = Set(selectedAssets.map(\.localIdentifier))
+        selectionCountLabel.text = "已选择 \(selectedAssets.count) 项"
+        nextButton.isEnabled = !selectedAssets.isEmpty && !isImporting
+        selectedCollectionView.snp.updateConstraints { make in
+            make.height.equalTo(selectedAssets.isEmpty ? 0 : 60)
+        }
+        selectedCollectionView.reloadData()
+        for collectionView in collectionViews.values {
+            for indexPath in collectionView.indexPathsForVisibleItems {
+                guard let asset = assetsByCollectionView[collectionView]?.object(at: indexPath.item),
+                      let cell = collectionView.cellForItem(at: indexPath) as? AssetPickerCell else {
+                    continue
+                }
+                cell.updateSelection(isSelected: selectedAssetIdentifiers.contains(asset.localIdentifier))
+            }
+        }
+        view.layoutIfNeeded()
+    }
+
+    private func handleImportResult(_ result: AudioVideoImportResult) {
+        let editor = self.editor
+        hideImportProgress { [weak self] in
+            guard let self else { return }
+            self.isImporting = false
+            if !result.clips.isEmpty {
+                self.selectedAssets.removeAll()
+            }
+            self.updateSelection()
+            let completion = { [weak self] in
+                guard let self, !result.clips.isEmpty, let content = result.content else { return }
+                // 编辑器交给编辑页，再次选择时使用新工程。
+                self.editor = AudioVideoEditor()
+                self.editor.importDelegate = self
+                self.onImport?(editor, result.clips, content)
+            }
+            if !result.errors.isEmpty {
+                let message = "\(result.errors.count) 个素材导入失败，成功导入 \(result.clips.count) 个素材。"
+                VideoAlert.showAlert(title: "导入结果", message: message) {
+                    completion()
+                }
+            } else {
+                completion()
+            }
+        }
+    }
+
+    private func hideImportProgress(completion: @escaping () -> Void) {
         progressView.hide { [weak self] in
             guard let self else { return }
             self.view.isUserInteractionEnabled = true
             self.navigationController?.view.isUserInteractionEnabled = true
             self.navigationController?.isModalInPresentation = false
-            self.editor.delegate = self.previousEditorDelegate
-            self.previousEditorDelegate = nil
             completion()
         }
     }
 
     // MARK: - Action
+
+    @objc
+    private func nextButtonAction() {
+        guard !selectedAssets.isEmpty, !isImporting, editor.progress == nil, progressView.isHidden else { return }
+        isImporting = true
+        nextButton.isEnabled = false
+        editor.insert(assets: selectedAssets)
+    }
 
     @objc
     private func filterChangedAction() {
@@ -349,19 +485,36 @@ extension AssetPickerViewController: PHPhotoLibraryChangeObserver {
 extension AssetPickerViewController: UICollectionViewDataSource,UICollectionViewDelegate,UICollectionViewDelegateFlowLayout {
     
     public func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int {
+        if collectionView === selectedCollectionView {
+            return selectedAssets.count
+        }
         return assetsByCollectionView[collectionView]?.count ?? 0
     }
 
     public func collectionView(_ collectionView: UICollectionView, layout collectionViewLayout: UICollectionViewLayout, sizeForItemAt indexPath: IndexPath) -> CGSize {
+        if collectionView === selectedCollectionView {
+            return CGSize(width: 60, height: 60)
+        }
         return itemSize(for: collectionView)
     }
 
     public func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: AssetPickerCell.reuseIdentifier, for: indexPath) as! AssetPickerCell
-        if let asset = assetsByCollectionView[collectionView]?.object(at: indexPath.item) {
-            let size = itemSize(for: collectionView)
+        let asset = collectionView === selectedCollectionView ? selectedAssets[indexPath.item] : assetsByCollectionView[collectionView]?.object(at: indexPath.item)
+        if let asset {
+            let size = collectionView === selectedCollectionView ? CGSize(width: 60, height: 60) : itemSize(for: collectionView)
             let scale = view.window?.screen.scale ?? traitCollection.displayScale
-            cell.configure(asset: asset, imageManager: imageManager, thumbnailPixelSize: CGSize(width: size.width * scale, height: size.height * scale))
+            var onRemove: (() -> Void)?
+            if collectionView === selectedCollectionView {
+                onRemove = { [weak self] in
+                    self?.removeSelection(for: asset)
+                }
+            }
+            cell.configure(asset: asset,
+                           imageManager: imageManager,
+                           thumbnailPixelSize: CGSize(width: size.width * scale, height: size.height * scale),
+                           isAssetSelected: collectionView !== selectedCollectionView && selectedAssetIdentifiers.contains(asset.localIdentifier),
+                           onRemove: onRemove)
         }
         return cell
     }
@@ -386,7 +539,7 @@ extension AssetPickerViewController: UICollectionViewDataSource,UICollectionView
         previewController?.stopPlayback()
         animator.preferredCommitStyle = .dismiss
         animator.addCompletion { [weak self] in
-            self?.importAsset(asset)
+            self?.toggleSelection(for: asset)
         }
     }
 
@@ -396,38 +549,25 @@ extension AssetPickerViewController: UICollectionViewDataSource,UICollectionView
 
     public func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
-        guard let asset = assetsByCollectionView[collectionView]?.object(at: indexPath.item) else { return }
-        importAsset(asset)
+        let asset = collectionView === selectedCollectionView ? selectedAssets[indexPath.item] : assetsByCollectionView[collectionView]?.object(at: indexPath.item)
+        guard let asset else { return }
+        toggleSelection(for: asset)
     }
 }
 
-// MARK: - AudioVideoEditorDelegate
-extension AssetPickerViewController: AudioVideoEditorDelegate {
+// MARK: - AudioVideoEditorImportDelegate
+extension AssetPickerViewController: AudioVideoEditorImportDelegate {
 
-    func audioVideoEditorDidChangeState(_ editor: AudioVideoEditor) {
-        guard let progress = editor.progress else { return }
+    func audioVideoEditorDidChangeImportState(_ editor: AudioVideoEditor) {
+        guard isImporting, let progress = editor.progress else { return }
         view.isUserInteractionEnabled = false
         navigationController?.view.isUserInteractionEnabled = false
         navigationController?.isModalInPresentation = true
         progressView.show(progress: progress)
     }
 
-    func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
-        finishImport { [weak self] in
-            guard let self else { return }
-            // 首次选择后将 editor 交给编辑页，下次返回选择器时从新工程开始。
-            self.editor = AudioVideoEditor()
-            self.onImport?(editor, asset, duration, content)
-        }
-    }
-
-    func audioVideoEditor(_ editor: AudioVideoEditor, didFailImport error: Error) {
-        finishImport { [weak self] in
-            guard let self else { return }
-            let alert = UIAlertController(title: "添加失败", message: error.localizedDescription, preferredStyle: .alert)
-            alert.addAction(UIAlertAction(title: "确定", style: .cancel))
-            self.present(alert, animated: true)
-        }
+    func audioVideoEditor(_ editor: AudioVideoEditor, didFinishImport result: AudioVideoImportResult) {
+        handleImportResult(result)
     }
 }
 

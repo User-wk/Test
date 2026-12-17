@@ -31,6 +31,12 @@ struct AudioVideoContent {
     static let empty = AudioVideoContent(asset: AVComposition(), videoComposition: AVVideoComposition(), audioMix: AVAudioMix(), duration: 0, clips: [], clipPlaybackSettings: [:])
 }
 
+struct AudioVideoImportResult {
+    let clips: [(asset: AVAsset, duration: Double)]
+    let content: AudioVideoContent?
+    let errors: [Error]
+}
+
 private enum VideoSaveError: LocalizedError {
     case photoLibraryPermissionDenied
 
@@ -53,10 +59,14 @@ private enum VideoImportError: LocalizedError {
 //MARK: -
 
 @MainActor
-protocol AudioVideoEditorDelegate: AnyObject {
-    func audioVideoEditorDidChangeState(_ editor: AudioVideoEditor)
-    func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent)
-    func audioVideoEditor(_ editor: AudioVideoEditor, didFailImport error: Error)
+protocol AudioVideoEditorImportDelegate: AnyObject {
+    func audioVideoEditorDidChangeImportState(_ editor: AudioVideoEditor)
+    func audioVideoEditor(_ editor: AudioVideoEditor, didFinishImport result: AudioVideoImportResult)
+}
+
+@MainActor
+protocol AudioVideoEditorSaveDelegate: AnyObject {
+    func audioVideoEditorDidChangeSaveState(_ editor: AudioVideoEditor)
 }
 
 @MainActor
@@ -71,7 +81,18 @@ final class AudioVideoEditor {
         }
     }
 
-    internal weak var delegate: AudioVideoEditorDelegate?
+    private struct AssetImport {
+        let assetCount: Int
+        var pendingAssets: [PHAsset]
+        var clips: [(asset: AVAsset, duration: Double)] = []
+        var errors: [Error] = []
+        var completedCount: Int {
+            clips.count + errors.count
+        }
+    }
+
+    internal weak var importDelegate: AudioVideoEditorImportDelegate?
+    internal weak var saveDelegate: AudioVideoEditorSaveDelegate?
 
     /// 最近一次成功生成的预览内容；导出使用其中的时间线和最新编辑设置重建效果。
     internal private(set) var content: AudioVideoContent?
@@ -80,7 +101,11 @@ final class AudioVideoEditor {
 
     internal private(set) var progress: Double? {
         didSet {
-            delegate?.audioVideoEditorDidChangeState(self)
+            if assetImport != nil {
+                importDelegate?.audioVideoEditorDidChangeImportState(self)
+            } else {
+                saveDelegate?.audioVideoEditorDidChangeSaveState(self)
+            }
         }
     }
 
@@ -97,6 +122,8 @@ final class AudioVideoEditor {
 
     /// 将普通照片编码成视频的任务；编码成功后继续交给 videoLoadTask 准备。
     private var assetImportTask: Task<Void, Never>?
+
+    private var assetImport: AssetImport?
 
     /// 成功导入的照片视频和 Live Photo 视频文件，在编辑器存活期间保留。
     /// 合成轨道仍引用这些文件，因此不能在导入成功后立即删除。
@@ -138,27 +165,18 @@ final class AudioVideoEditor {
         return true
     }
 
-    internal func insert(asset: PHAsset) {
-        guard progress == nil else {
-            return
-        }
+    internal func insert(assets: [PHAsset]) {
+        guard progress == nil, !assets.isEmpty else { return }
+        assetImport = AssetImport(assetCount: assets.count, pendingAssets: assets)
         progress = 0
-        if asset.mediaType == .video {
-            loadVideo(from: asset)
-        } else if asset.mediaSubtypes.contains(.photoLive) {
-            // Live Photo 也属于图片，必须在普通照片分支之前判断。
-            loadLivePhotoVideo(from: asset)
-        } else if asset.mediaType == .image {
-            loadPhotoVideo(from: asset)
-        } else {
-            finishAssetImport(with: VideoImportError.invalidVideo)
-        }
+        importNextAsset()
     }
 
     internal func insert(asset: AVAsset) {
         guard progress == nil else {
             return
         }
+        assetImport = AssetImport(assetCount: 1, pendingAssets: [])
         progress = 0
         prepareVideo(from: asset)
     }
@@ -250,14 +268,22 @@ final class AudioVideoEditor {
 
     private func updateProgress(_ value: Double) {
         guard let progress, value.isFinite else { return }
-        let nextProgress = max(progress, min(max(value, 0), 1))
+        let fraction = min(max(value, 0), 1)
+        let totalProgress: Double
+        if let assetImport {
+            totalProgress = (Double(assetImport.completedCount) + fraction) / Double(assetImport.assetCount)
+        } else {
+            totalProgress = fraction
+        }
+        let nextProgress = max(progress, min(totalProgress, 1))
         guard nextProgress != progress else { return }
         self.progress = nextProgress
     }
 
     private func finishAssetImport(with error: Error) {
-        progress = nil
-        delegate?.audioVideoEditor(self, didFailImport: error)
+        assetImport?.errors.append(error)
+        updateProgress(0)
+        importNextAsset()
     }
 
     /// 将已完成拼接和变速的 composition，与画面规则、音量规则和片段时间范围打包。
@@ -301,7 +327,8 @@ final class AudioVideoEditor {
 
 
     /// 按数组顺序拼接各片段的轨道，生成描述完整时间线的合成素材。
-    private func buildComposition(from clips: [VideoClip], playbackSettings: [CMPersistentTrackID: VideoClipPlaybackSettings]) async throws -> AVMutableComposition {
+    private func buildComposition(from clips: [VideoClip],
+                                  playbackSettings: [CMPersistentTrackID: VideoClipPlaybackSettings]) async throws -> AVMutableComposition {
         let composition = AVMutableComposition()
         // 下一个片段在合成时间线上的起始时间，随已插入片段的时长累加
         var insertionTime = CMTime.zero
@@ -455,6 +482,32 @@ final class AudioVideoEditor {
     }
 
     // MARK: - Import
+
+    private func importNextAsset() {
+        guard let asset = assetImport?.pendingAssets.popLast() else {
+            completeImport()
+            return
+        }
+        // 片段从时间线头部插入，倒序读取以保留传入素材的顺序。
+        if asset.mediaType == .video {
+            loadVideo(from: asset)
+        } else if asset.mediaSubtypes.contains(.photoLive) {
+            loadLivePhotoVideo(from: asset)
+        } else if asset.mediaType == .image {
+            loadPhotoVideo(from: asset)
+        } else {
+            finishAssetImport(with: VideoImportError.invalidVideo)
+        }
+    }
+
+    private func completeImport() {
+        guard let assetImport else { return }
+        let result = AudioVideoImportResult(clips: assetImport.clips, content: content, errors: assetImport.errors)
+        updateProgress(1)
+        progress = nil
+        self.assetImport = nil
+        importDelegate?.audioVideoEditor(self, didFinishImport: result)
+    }
 
     /// 读取普通照片并编码成静态视频，再按视频片段追加。
     /// 进度分配：图片获取 0...40%，视频编码 40%...80%，之后进入公共合成流程。
@@ -613,16 +666,13 @@ final class AudioVideoEditor {
                 }
                 self.content = content
                 self.updateProgress(1)
-                self.progress = nil
-                self.delegate?.audioVideoEditor(self, didAppend: asset, duration: clipDuration.seconds, content: content)
+                self.assetImport?.clips.insert((asset, clipDuration.seconds), at: 0)
+                self.importNextAsset() /* 继续导入后续内容 */
             } catch {
                 if let temporaryURL {
                     try? FileManager.default.removeItem(at: temporaryURL)
                 }
-                self.progress = nil
-                if !(error is CancellationError) {
-                    self.delegate?.audioVideoEditor(self, didFailImport: error)
-                }
+                self.finishAssetImport(with: error)
             }
         }
     }

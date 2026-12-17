@@ -12,8 +12,8 @@ final class Target_AudioVideo: NSObject {
     @objc
     internal func Action_nativeAssetPickerViewController(_ params: NSDictionary?) -> UIViewController {
         let picker = AssetPickerViewController()
-        picker.onImport = { [weak picker] editor, asset, duration, _ in
-            let controller = AudioVideoViewController(editor: editor, asset: asset, duration: duration)
+        picker.onImport = { [weak picker] editor, clips, _ in
+            let controller = AudioVideoViewController(editor: editor, clips: clips)
             picker?.navigationController?.pushViewController(controller, animated: true)
         }
         return picker

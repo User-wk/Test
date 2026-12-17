@@ -25,6 +25,8 @@ final class AssetPickerCell: UICollectionViewCell {
 
     private weak var imageManager: PHImageManager?
 
+    private var onRemove: (() -> Void)?
+
     private lazy var imageView: UIImageView = {
         let imageView = UIImageView()
         imageView.contentMode = .scaleAspectFill
@@ -48,6 +50,22 @@ final class AssetPickerCell: UICollectionViewCell {
         return imageView
     }()
 
+    private lazy var selectionImageView: UIImageView = {
+        let imageView = UIImageView(image: UIImage(named: "icon_select"))
+        imageView.contentMode = .scaleAspectFit
+        imageView.isHidden = true
+        return imageView
+    }()
+
+    private lazy var removeButton: UIButton = {
+        let button = UIButton(type: .custom)
+        button.setImage(UIImage(named: "icon_remove"), for: .normal)
+        button.imageView?.contentMode = .scaleAspectFit
+        button.isHidden = true
+        button.addTarget(self, action: #selector(removeButtonAction), for: .touchUpInside)
+        return button
+    }()
+
     // MARK: - Life Cycle
 
     override init(frame: CGRect) {
@@ -69,15 +87,25 @@ final class AssetPickerCell: UICollectionViewCell {
         durationLabel.text = nil
         durationLabel.isHidden = true
         livePhotoBadgeView.isHidden = true
+        selectionImageView.isHidden = true
+        removeButton.isHidden = true
+        onRemove = nil
     }
 
     // MARK: - Public
 
-    internal func configure(asset: PHAsset, imageManager: PHImageManager, thumbnailPixelSize: CGSize) {
+    internal func updateSelection(isSelected: Bool) {
+        selectionImageView.isHidden = !isSelected
+    }
+
+    internal func configure(asset: PHAsset, imageManager: PHImageManager, thumbnailPixelSize: CGSize, isAssetSelected: Bool = false, onRemove: (() -> Void)? = nil) {
         cancelImageRequest()
         imageView.image = nil
         self.imageManager = imageManager
         currentAssetIdentifier = asset.localIdentifier
+        self.onRemove = onRemove
+        removeButton.isHidden = onRemove == nil
+        updateSelection(isSelected: isAssetSelected)
         
         durationLabel.text = nil
         durationLabel.isHidden = asset.mediaType != .video
@@ -104,7 +132,7 @@ final class AssetPickerCell: UICollectionViewCell {
 
     private func installUI() {
         contentView.backgroundColor = .secondarySystemBackground
-        [imageView, durationLabel, livePhotoBadgeView].forEach(contentView.addSubview)
+        [imageView, durationLabel, livePhotoBadgeView, selectionImageView, removeButton].forEach(contentView.addSubview)
     }
 
     private func makeConstraints() {
@@ -118,6 +146,14 @@ final class AssetPickerCell: UICollectionViewCell {
             make.leading.top.equalToSuperview().inset(4)
             make.size.equalTo(24)
         }
+        selectionImageView.snp.makeConstraints { make in
+            make.top.trailing.equalToSuperview().inset(4)
+            make.size.equalTo(24)
+        }
+        removeButton.snp.makeConstraints { make in
+            make.top.trailing.equalToSuperview().inset(4)
+            make.size.equalTo(24)
+        }
     }
 
     private func cancelImageRequest() {
@@ -126,5 +162,12 @@ final class AssetPickerCell: UICollectionViewCell {
             imageManager?.cancelImageRequest(requestID)
         }
         requestID = PHInvalidImageRequestID
+    }
+
+    // MARK: - Action
+
+    @objc
+    private func removeButtonAction() {
+        onRemove?()
     }
 }
