@@ -22,7 +22,7 @@ enum AudioVideoAppearance {
     
     static let sliderMaxWidth = CGFloat(350)
     
-    static let collectionCellSize = CGSize(width: 45, height: 45)
+    static let collectionCellSize = CGSize(width: 60, height: 60)
     static let collectionCellMinimumLineSpacing = CGFloat(16)
     static let collectionViewSectionCommonInset = UIEdgeInsets(top: 5, left: 5, bottom: 5, right: 5)
 }

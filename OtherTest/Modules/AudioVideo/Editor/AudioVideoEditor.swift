@@ -138,7 +138,7 @@ final class AudioVideoEditor {
         return true
     }
 
-    internal func append(asset: PHAsset) {
+    internal func insert(asset: PHAsset) {
         guard progress == nil else {
             return
         }
@@ -155,7 +155,7 @@ final class AudioVideoEditor {
         }
     }
 
-    internal func append(asset: AVAsset) {
+    internal func insert(asset: AVAsset) {
         guard progress == nil else {
             return
         }

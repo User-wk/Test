@@ -303,7 +303,7 @@ public final class AssetPickerViewController: UIViewController {
         guard editor.progress == nil, progressView.isHidden else { return }
         previousEditorDelegate = editor.delegate
         editor.delegate = self
-        editor.append(asset: asset)
+        editor.insert(asset: asset)
     }
 
     private func finishImport(completion: @escaping () -> Void) {

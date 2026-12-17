@@ -20,7 +20,7 @@ class SubContainerViewController: UIViewController {
 
     // 子类提供完整面板高度，包括自行实现的操作栏。
     internal var contentHeight: CGFloat {
-        100
+        120
     }
 
     internal func updateSelection(settings: AudioVideoEditingSettings) {}

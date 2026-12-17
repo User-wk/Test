@@ -29,7 +29,6 @@ final class VideoSlider: UISlider {
 
     internal var valueLabelDisplayMode: ValueLabelDisplayMode = .whileTracking {
         didSet {
-            invalidateIntrinsicContentSize()
             setNeedsLayout()
         }
     }
@@ -47,10 +46,6 @@ final class VideoSlider: UISlider {
     private let valueLabelHeight: CGFloat = 28
 
     private let valueLabelSpacing: CGFloat = 8
-
-    private var valueLabelReservedHeight: CGFloat {
-        valueLabelDisplayMode == .hidden ? 0 : valueLabelHeight + valueLabelSpacing
-    }
 
     private lazy var valueFormatter: NumberFormatter = {
         let formatter = NumberFormatter()
@@ -106,11 +101,6 @@ final class VideoSlider: UISlider {
         }
     }
 
-    override var intrinsicContentSize: CGSize {
-        let size = super.intrinsicContentSize
-        return CGSize(width: size.width, height: size.height + valueLabelReservedHeight)
-    }
-
     override init(frame: CGRect) {
         super.init(frame: frame)
         installUI()
@@ -136,14 +126,7 @@ final class VideoSlider: UISlider {
 
     override func trackRect(forBounds bounds: CGRect) -> CGRect {
         let track = super.trackRect(forBounds: bounds)
-        let centerY = trackCenterY(forBounds: bounds)
-        return CGRect(x: track.minX, y: centerY - 4, width: track.width, height: 8)
-    }
-
-    override func minimumValueImageRect(forBounds bounds: CGRect) -> CGRect {
-        let imageRect = super.minimumValueImageRect(forBounds: bounds)
-        let centerY = trackCenterY(forBounds: bounds)
-        return CGRect(x: imageRect.minX, y: centerY - imageRect.height / 2, width: imageRect.width, height: imageRect.height)
+        return CGRect(x: track.minX, y: track.midY - 4, width: track.width, height: 8)
     }
 
     override func beginTracking(_ touch: UITouch, with event: UIEvent?) -> Bool {
@@ -172,11 +155,6 @@ final class VideoSlider: UISlider {
     }
 
     // MARK: - Private
-
-    private func trackCenterY(forBounds bounds: CGRect) -> CGFloat {
-        let availableHeight = max(0, bounds.height - valueLabelReservedHeight)
-        return bounds.minY + valueLabelReservedHeight + availableHeight / 2
-    }
 
     private func installUI() {
         tintColor = AudioVideoAppearance.textColor

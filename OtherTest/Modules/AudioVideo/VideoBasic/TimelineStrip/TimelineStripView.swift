@@ -174,7 +174,9 @@ final class TimelineStripView: UIView {
     }
     
     // 片段变速后，根据新的时长，更新它在时间轴上占据的宽度
-    internal func updateClipDurations(_ durations: [Double], totalDuration: Double) {
+    internal func updateStripsWidthWith(content: AudioVideoContent) {
+        let durations = content.clips.map(\.duration)
+        let totalDuration = content.duration
         guard durations.count == videoStripsStackView.arrangedSubviews.count else { return }
         guard durations != videoClipDurations || totalDuration != duration else { return }
         videoClipDurations = durations
@@ -196,7 +198,6 @@ final class TimelineStripView: UIView {
         setNeedsLayout()
         layoutIfNeeded()
         updateVideoStripInsets()
-        scrollVideoStrip(to: currentTime)
     }
 
     internal func updateControls(isAddEnabled: Bool) {
@@ -258,7 +259,7 @@ final class TimelineStripView: UIView {
         stack.clipsToBounds = true
         stack.layer.cornerRadius = 8
         stack.layer.borderWidth = 0
-        stack.layer.borderColor = UIColor.green.cgColor
+        stack.layer.borderColor = UIColor.orange.cgColor
 
         let videoStripTapGesture = UITapGestureRecognizer(target: self, action: #selector(videoStripSelectionButtonAction(_:)))
         videoStripTapGesture.cancelsTouchesInView = false
@@ -390,7 +391,7 @@ final class TimelineStripView: UIView {
         }
         // 手动选择接管定位，结束旧的拖动或惯性滚动。
         isScrubbing = false
-        videoStripScrollView.setContentOffset(videoStripScrollView.contentOffset, animated: false)
+        videoStripScrollView.setContentOffset(videoStripScrollView.contentOffset, animated: true)
         selectVideoClip(at: index)
         delegate?.timelineStripView(self, didSelectVideoClipAt: index)
     }

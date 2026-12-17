@@ -204,7 +204,7 @@ final class VideoPrecutViewController: SubContainerViewController {
         }
         collectionView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()
-            make.center.equalToSuperview()
+            make.bottom.equalTo(self.bottomBar.snp.top).offset(-10)
             make.height.equalTo(70)
         }
     }

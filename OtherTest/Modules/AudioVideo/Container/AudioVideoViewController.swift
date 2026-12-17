@@ -21,14 +21,6 @@ public final class AudioVideoViewController: UIViewController {
 
     private let editor: AudioVideoEditor
 
-    private var navigationBarHeight: CGFloat = 0
-
-    private var tabContainerHeight: CGFloat {
-        // 子 VC 决定内容高度，导航栏隐藏释放的空间由 TabContainer 承接
-        let navigationBarSpace = tabContainerViewController.isEditingTool && !previewView.isFullscreen ? navigationBarHeight : 0
-        return tabContainerViewController.contentHeight + navigationBarSpace
-    }
-
     private let previewLayoutGuide = UILayoutGuide()
     
     private lazy var saveButton: UIBarButtonItem = {
@@ -157,9 +149,10 @@ public final class AudioVideoViewController: UIViewController {
         saveProgressView.snp.makeConstraints { make in
             make.edges.equalToSuperview()
         }
-        // 普通预览区从安全区顶部开始，使用时间轴和 TabContainer 上方的剩余空间。
+        
         previewLayoutGuide.snp.makeConstraints { make in
-            make.top.leading.trailing.equalTo(view.safeAreaLayoutGuide)
+            make.top.equalToSuperview()
+            make.leading.trailing.equalTo(view.safeAreaLayoutGuide)
         }
         updatePreviewConstraints()
         
@@ -169,11 +162,10 @@ public final class AudioVideoViewController: UIViewController {
             make.height.equalTo(78)
         }
         
-        // TabContainer 位于安全区底部，包含子 VC 的内容高度和导航栏隐藏释放的空间。
         tabContainerView.snp.makeConstraints { make in
             make.top.equalTo(timelineStripView.snp.bottom)
             make.leading.trailing.bottom.equalTo(view.safeAreaLayoutGuide)
-            make.height.equalTo(tabContainerHeight)
+            make.height.equalTo(tabContainerViewController.contentHeight)
         }
         
         tabContainerViewController.view.snp.makeConstraints { make in
@@ -201,7 +193,7 @@ public final class AudioVideoViewController: UIViewController {
 
     private func updateTabContainerHeight(animated: Bool = false) {
         tabContainerView.snp.updateConstraints { make in
-            make.height.equalTo(tabContainerHeight)
+            make.height.equalTo(tabContainerViewController.contentHeight)
         }
         if animated {
             UIView.animate(withDuration: 0.25) {
@@ -213,9 +205,6 @@ public final class AudioVideoViewController: UIViewController {
     }
 
     private func updateNavigationBar(animated: Bool) {
-        if let navigationController, !navigationController.isNavigationBarHidden {
-            navigationBarHeight = navigationController.navigationBar.bounds.height
-        }
         let isNavigationBarHidden = previewView.isFullscreen || tabContainerViewController.isEditingTool
         if navigationController?.isNavigationBarHidden != isNavigationBarHidden {
             navigationController?.setNavigationBarHidden(isNavigationBarHidden, animated: animated)
@@ -296,12 +285,24 @@ extension AudioVideoViewController: TabContainerViewControllerDelegate {
         canvasUpdateTask = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
+                let previousPlaybackSettings = self.editor.content?.clipPlaybackSettings ?? [:]
                 let content = try await self.editor.updateVideoComposition()
                 try Task.checkCancellation()
-                let time = self.previewView.currentTime
-                self.timelineStripView.updateClipDurations(content.clips.map(\.duration), totalDuration: content.duration)
+
+                let speedChanged = content.clips.contains { clip in
+                    (previousPlaybackSettings[clip.trackID]?.speed ?? 1) != (content.clipPlaybackSettings[clip.trackID]?.speed ?? 1)
+                }
+                let time: Double
+                if speedChanged, let index = self.editor.selectedVideoClipIndex, content.clips.indices.contains(index) {
+                    time = content.clips[index].start
+                } else {
+                    time = self.previewView.currentTime
+                }
+                self.timelineStripView.updateStripsWidthWith(content: content)
                 self.timelineStripView.updatePlaybackTime(time)
-                self.previewView.updateContent(content, at: time)
+                
+                self.previewView.applyContent(content, replacementTime: time)
+                
                 self.updateSelectedVideoClip(at: time)
                 self.tabContainerViewController.updateClipSelection()
             } catch is CancellationError {
@@ -385,9 +386,9 @@ extension AudioVideoViewController: AudioVideoEditorDelegate {
     }
 
     func audioVideoEditor(_ editor: AudioVideoEditor, didAppend asset: AVAsset, duration: Double, content: AudioVideoContent) {
-        previewView.setContent(content)
+        previewView.replaceContent(content)
         timelineStripView.append(asset: asset, duration: duration, totalDuration: content.duration)
-        timelineStripView.updateClipDurations(content.clips.map(\.duration), totalDuration: content.duration)
+        timelineStripView.updateStripsWidthWith(content: content)
         tabContainerViewController.updateClipSelection()
         updateTimelineControls()
     }

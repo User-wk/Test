@@ -204,7 +204,7 @@ final class VideoPreviewView: UIView {
     // MARK: - Public Play
 
     /// 替换预览内容并定位到指定时间，默认从开头开始。
-    internal func setContent(_ content: AudioVideoContent, at seconds: Double = 0) {
+    internal func replaceContent(_ content: AudioVideoContent, at seconds: Double = 0) {
         // 结束旧内容的拖动、暂停播放，并解除旧播放项的状态观察。
         cancelScrubbing()
         player.pause()
@@ -222,41 +222,32 @@ final class VideoPreviewView: UIView {
         observeVideoReadiness(of: item)
         updatePlayButton()
         let target = seconds >= duration ? max(0, duration - content.videoComposition.frameDuration.seconds) : seconds
-        seek(to: target)
+        seek(to: CMTime(seconds: target, preferredTimescale: 1_000_000_000))
     }
 
-    internal func updateContent(_ content: AudioVideoContent, at seconds: Double) {
+    /// 应用预览内容；素材变化时替换播放项并定位到 replacementTime，否则保留当前播放位置。
+    /// 已播放结束时回退到最后一帧，让更新后的画面规则生效。
+    internal func applyContent(_ content: AudioVideoContent, replacementTime: Double) {
         guard let item = player.currentItem, item.asset === content.asset else {
-            setContent(content, at: seconds)
+            replaceContent(content, at: replacementTime)
             return
         }
         item.audioMix = content.audioMix
-        updateVideoComposition(content.videoComposition)
-    }
+        item.videoComposition = content.videoComposition
 
-    /// 暂停播放并精确定位；播放项尚未就绪时保留请求，等待就绪后执行。
-    internal func seek(to seconds: Double) {
-        guard seconds.isFinite else { return }
-        seek(to: CMTime(seconds: seconds, preferredTimescale: 1_000_000_000))
-    }
-
-    internal func seek(to time: CMTime) {
-        guard time.isNumeric, duration.isFinite, duration > 0, player.currentItem != nil else { return }
-        beginScrubbing()
-        endScrubbing(at: time)
-    }
-
-    /// 更新画面渲染规则；播放已结束时定位到最后一个有效合成帧以刷新画面。
-    internal func updateVideoComposition(_ videoComposition: AVVideoComposition) {
-        guard let item = player.currentItem else { return }
-        item.videoComposition = videoComposition
-        
         let time = player.currentTime()
         guard time.isNumeric, item.duration.isNumeric, CMTimeCompare(time, item.duration) >= 0 else {
             return
         }
-        let lastFrameTime = CMTimeMaximum(.zero, CMTimeSubtract(item.duration, videoComposition.frameDuration))
-        seek(to: lastFrameTime.seconds)
+        let lastFrameTime = CMTimeMaximum(.zero, CMTimeSubtract(item.duration, content.videoComposition.frameDuration))
+        seek(to: lastFrameTime)
+    }
+
+    /// 暂停播放并精确定位；播放项尚未就绪时保留请求，等待就绪后执行。
+    internal func seek(to time: CMTime) {
+        guard time.isNumeric, duration.isFinite, duration > 0, player.currentItem != nil else { return }
+        beginScrubbing()
+        endScrubbing(at: time)
     }
 
     internal func startPlaybackUpdates() {

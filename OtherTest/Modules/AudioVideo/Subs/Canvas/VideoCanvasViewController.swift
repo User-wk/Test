@@ -26,7 +26,7 @@ final class VideoCanvasViewController: SubContainerViewController {
 
     private let bottomBarHeight: CGFloat = 50
 
-    private let blurPanelHeight: CGFloat = 80
+    private let blurPanelHeight: CGFloat = 60
     
     private let collectionViewHeight: CGFloat = 60
 
@@ -176,7 +176,7 @@ final class VideoCanvasViewController: SubContainerViewController {
     // MARK: - Overrides
 
     override var contentHeight: CGFloat {
-        isBlurSliderVisible ? bottomBarHeight + blurPanelHeight + collectionViewHeight : super.contentHeight
+        isBlurSliderVisible ? bottomBarHeight + blurPanelHeight + collectionViewHeight + 10 : super.contentHeight + 10
     }
 
     override func viewDidLoad() {
@@ -248,7 +248,7 @@ final class VideoCanvasViewController: SubContainerViewController {
         }
         blurPanel.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()
-            make.bottom.equalTo(self.imageCollectionView.snp.top)
+            make.top.equalToSuperview()
             make.height.equalTo(blurPanelHeight)
         }
         blurSlider.snp.makeConstraints { make in
@@ -256,7 +256,7 @@ final class VideoCanvasViewController: SubContainerViewController {
             make.leading.greaterThanOrEqualTo(66)
             make.trailing.lessThanOrEqualTo(-66)
             make.width.equalTo(AudioVideoAppearance.sliderMaxWidth).priority(.high)
-            make.height.equalTo(60)
+            make.height.equalTo(40)
         }
         gradientsCollectionView.snp.makeConstraints { make in
             make.leading.trailing.equalToSuperview()

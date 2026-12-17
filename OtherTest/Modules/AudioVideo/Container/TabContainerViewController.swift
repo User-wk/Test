@@ -45,6 +45,7 @@ final class TabContainerViewController: UIViewController {
     
     private let collectionViewHeight: CGFloat = 88
     private let collectionViewVerticalInset: CGFloat = 6
+    
     private lazy var collectionView: UICollectionView = {
         let layout = MiddleLeftAlignFlowLayout()
         layout.itemSize = AudioVideoAppearance.collectionCellSize
